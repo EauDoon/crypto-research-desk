@@ -11,6 +11,9 @@ const fields = {
   register: ['packet', 'receipt'], observe: ['horizon', 'capture'],
   adjudicate: ['horizon', 'observationId', 'reason'], withdraw: ['horizon', 'observationId', 'reason'],
   review: ['reviewer', 'lesson', 'followUp'],
+  assign: ['reviewSeq', 'actor', 'owner', 'dueAt', 'note'],
+  close: ['reviewSeq', 'actor', 'note', 'horizon', 'observationId'],
+  reopen: ['reviewSeq', 'actor', 'note'],
 };
 const guard = (ok, message) => { if (!ok) throw new Error(message); };
 const exact = (object, keys) => record(object) && Object.keys(object).length === keys.length && keys.every(k => Object.hasOwn(object,k));
@@ -48,6 +51,49 @@ function horizonResults(forecast, at) {
   return [...forecast.horizons.values()].map(h => horizonResult(forecast,h,at));
 }
 
+// Review sequence numbers are already stable in v2.0 backups. Project tasks on replay
+// so importing an older register never appends events or changes its checksum.
+const newTask = () => ({state:'open', owner:null, dueAt:null, log:[]});
+
+function changeTask(forecast, command, at, seq) {
+  const {reviewSeq, actor, note, type} = command;
+  const review = forecast.reviews.find(r => r.reviewSeq === reviewSeq);
+  guard(review && Number.isSafeInteger(reviewSeq), 'Choose a retrospective belonging to this forecast.');
+  guard(bounded(actor,100) && bounded(note,2000), 'Supply an actor alias and a note for this action.');
+  const task = review.task;
+  const action = {seq, at:new Date(at).toISOString(), type, actor, note, reviewSeq};
+  if (type === 'reopen') {
+    guard(task.state === 'closed', 'Only a closed follow-up can be reopened.');
+    task.state = task.owner ? 'assigned' : 'open';
+  } else {
+    guard(task.state !== 'closed', 'Reopen the closed follow-up before changing it.');
+    if (type === 'assign') {
+      const due = timestamp(command.dueAt);
+      guard(bounded(command.owner,100) && due !== null && due > at,
+        'Supply an owner and a future due timestamp with an explicit offset.');
+      Object.assign(task,{state:'assigned',owner:command.owner,dueAt:new Date(due).toISOString()});
+      Object.assign(action,{owner:task.owner,dueAt:task.dueAt});
+    } else {
+      const {horizon,observationId} = command;
+      if (horizon !== null || observationId !== null) {
+        const evidence = forecast.horizons.get(horizon)?.observations.get(observationId);
+        guard(evidence && !evidence.withdrawn, 'Closing evidence must be active in the selected forecast and horizon.');
+      }
+      task.state = 'closed';
+      Object.assign(action,{horizon,observationId});
+    }
+  }
+  task.log.push(action);
+  return action;
+}
+
+function taskAtCutoff(review, forecast, cutoff) {
+  const task = review.task;
+  const close = task.state === 'closed' ? task.log.at(-1) : null;
+  return {...task, overdue:task.state !== 'closed' && task.dueAt !== null && timestamp(task.dueAt) <= cutoff,
+    needsReview:Boolean(close?.observationId && forecast.horizons.get(close.horizon).observations.get(close.observationId).withdrawn)};
+}
+
 async function apply(forecasts, command, at, seq) {
   const {type,id} = command ?? {};
   const optional = type === 'observe' && Object.hasOwn(command,'artifact') ? ['artifact'] : [];
@@ -74,8 +120,10 @@ async function apply(forecasts, command, at, seq) {
         'Supply a reviewer alias, lesson and follow-up within the limits.');
       const snapshot = horizonResults(forecast,at);
       guard(snapshot.some(h => timestamp(h.endAt) <= at),'A retrospective needs at least one matured horizon.');
-      forecast.reviews.push({at:date,reviewer:command.reviewer,lesson:command.lesson,followUp:command.followUp,
+      forecast.reviews.push({reviewSeq:seq,task:newTask(),at:date,reviewer:command.reviewer,lesson:command.lesson,followUp:command.followUp,
         snapshot,snapshotSha256:await digest(JSON.stringify(snapshot))});
+    } else if (['assign','close','reopen'].includes(type)) {
+      Object.assign(history,changeTask(forecast,command,at,seq));
     } else {
       const h = forecast.horizons.get(command.horizon);
       guard(h,'Unknown horizon.');
@@ -161,12 +209,16 @@ export async function appendEvent(ledger, command, now=Date.now()) {
 export async function report(ledger, asOf=new Date().toISOString(), now=Date.now()) {
   const cutoff = timestamp(asOf);
   guard(cutoff !== null && cutoff <= now,'Use a past or current as-of timestamp with explicit offset.');
-  const forecasts = [], groups = new Map();
+  const forecasts = [], followUps = [], groups = new Map();
   for (const f of (await walk(ledger,now,cutoff)).values()) {
     const horizons = horizonResults(f,cutoff);
     const current = await digest(JSON.stringify(horizons));
+    const reviews = f.reviews.map(r => ({...r,task:taskAtCutoff(r,f,cutoff),stale:r.snapshotSha256 !== current}));
+    for (const r of reviews) {
+      followUps.push({id:f.id, reviewSeq:r.reviewSeq, followUp:r.followUp, reviewer:r.reviewer, ...r.task});
+    }
     forecasts.push({id:f.id,symbol:f.packet.asset.symbol,quoteCurrency:f.packet.asset.quoteCurrency,venue:f.packet.asset.venue,kind:f.packet.kind,registeredAt:new Date(f.registered).toISOString(),
-      packetSha256:f.receipt.packetSha256,horizons,history:f.history,reviews:f.reviews.map(r=>({...r,stale:r.snapshotSha256 !== current}))});
+      packetSha256:f.receipt.packetSha256,horizons,history:f.history,reviews});
     for (const h of horizons) {
       const key = JSON.stringify([f.packet.kind,h.horizon]);
       if (!groups.has(key)) groups.set(key,{kind:f.packet.kind,horizon:h.horizon,total:0,scored:0,states:{},sumBrier:0});
@@ -177,6 +229,9 @@ export async function report(ledger, asOf=new Date().toISOString(), now=Date.now
     }
   }
   const cohorts = [...groups.values()].map(({sumBrier,...g})=>({...g,meanBrier:g.scored ? sumBrier/g.scored : null}));
-  return {format:'crypto-research-audit.v2',researchOnly:true,asOf,forecasts,cohorts,
+  const priority = task => task.needsReview ? 0 : task.overdue ? 1 : task.state === 'closed' ? 3 : 2;
+  followUps.sort((a,b) => priority(a)-priority(b)
+    || (timestamp(a.dueAt) ?? Number.MAX_SAFE_INTEGER)-(timestamp(b.dueAt) ?? Number.MAX_SAFE_INTEGER) || a.reviewSeq-b.reviewSeq);
+  return {format:'crypto-research-audit.v2',researchOnly:true,asOf,forecasts,cohorts,followUps,
     limitation:'Times and authors are local declarations. Hashes detect damage, without authenticating custody or source content. Summaries describe scored horizons and show all missing cases.'};
 }

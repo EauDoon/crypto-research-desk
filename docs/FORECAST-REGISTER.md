@@ -51,6 +51,28 @@ An observation is a UTF-8 JSON file of at most 16 KiB. The seven fields below co
 }
 ```
 
+## Work a retrospective follow-up to closure
+
+Every filed review creates an open follow-up. Select one from the cross-case follow-up queue. The case ID and review event sequence identify it even if several reviewers use identical text. Open the original review to see its lesson and the scorecard captured when it was filed.
+
+Assign an owner alias, future deadline with a UTC offset, and handoff note. Reassign with a new note when ownership or timing changes. The queue prioritizes closed tasks with withdrawn supporting evidence and then overdue tasks. Overdue means an open or assigned task has reached its deadline at the report cutoff.
+
+Close with an actor alias and completion note. For evidence-backed work, select an active observation from that forecast and horizon. For a procedure change, record the work in the note and leave the observation blank. Closure records are declarations by the local operator. Withdrawal of a linked observation later marks the closure for review. Reopening records why and returns the task to its previous owner, where one exists. The original outcome, research score and review snapshot survive every task action.
+
+The following commands operate on the earlier walkthrough database. Get the review sequence from the queue. Replace `REVIEW_SEQ`, `FUTURE_ISO_TIME` and `OBSERVATION_SHA256` with the values for that case.
+
+```sh
+node tools/forecast-register.mjs work/study.sqlite follow-ups
+node tools/forecast-register.mjs work/study.sqlite assign demo-aug20 REVIEW_SEQ "Desk reviewer" "Source reviewer" FUTURE_ISO_TIME "Check the venue record."
+node tools/forecast-register.mjs work/study.sqlite close demo-aug20 REVIEW_SEQ "Source reviewer" "Checked the source capture." 12h OBSERVATION_SHA256
+node tools/forecast-register.mjs work/study.sqlite reopen demo-aug20 REVIEW_SEQ "Desk reviewer" "A source correction needs review."
+node tools/forecast-register.mjs work/study.sqlite follow-ups 2026-08-20T21:02:00Z
+```
+
+**Migration from 2.0.** Existing browser storage, SQLite files and valid 2.0 JSON backups open directly. A 2.0 review's original event sequence identifies its new open task. Reading it does not rewrite any stored bytes. Keep a 2.0 backup if another operator still uses 2.0 software. Registers containing assignment, closure or reopening events require 2.1 or later. New queue fields are additive in the JSON report.
+
+**Round-two acceptance.** Replaying the shipped synthetic register reproduced the earlier Base outcome, later dispute, resolution and original review after backup and restart. Version 2.0 retained the follow-up as prose. It also labeled a changed retrospective scorecard as “Evidence changed” when a horizon could simply have matured. The updated browser reports scorecard changes and shows task state and closure evidence independently. Tests exercise duplicate review text, cross-case and inactive evidence, impossible rehashed histories, exact due-time boundaries, reopening after withdrawal and read-only historical queues. All actions stay in the local event store. User identities and independent completion of procedures remain self-reported.
+
 ## Acceptance ledger
 
 In 1.12 the operator collected individual packet, receipt and worksheet files and ran a one-shot score. The register adds the following workflow. Existing validation and scoring formulas are reused.
