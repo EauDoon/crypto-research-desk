@@ -39,6 +39,10 @@ Packet checks expose each pass or warning as text to screen readers. The include
 5. Use `Export JSON`, `Export packet bundle`, `Export check receipt`, `Export scenario CSV`, `Export brief`, or `Print / PDF` to retain the packet, local check, scenarios, brief, or print view. `Export independent review handoff` creates the rationale-stripped review input. Every fixture value is synthetic and does not establish forecast validity, expected returns, or real returns.
 6. Without a browser, `npm run check:packet -- examples/demo-packet.json` checks the same DEMO packet with the workbench's import rules and prints its check receipt. Pass an exported packet or bundle instead, add `--receipt <receipt.json>` to verify a saved receipt, or `--require-chart` to fail unless the chart gate is open. See [Check a packet offline](docs/WORKBENCH.md#check-a-packet-offline).
 
+## Register and audit forecasts offline
+
+Open **Forecast register** in the workbench to register a checked packet, retain dated observations and original evidence files, resolve disagreements and file retrospective reviews. The due-date queue shows every horizon across cases. Replay an earlier cutoff to inspect the evidence and decisions available then. Export a backup to resume in another browser or in the local SQLite CLI. The [register walkthrough and migration notes](docs/FORECAST-REGISTER.md) include a fictional two-source dispute and its acceptance ledger.
+
 ## Resolve a forecast after its horizons mature
 
 Save a normal check receipt **before** the outcome, alongside the packet. Create an observation worksheet, fill only the horizons for which you retained a source, then score it offline:
