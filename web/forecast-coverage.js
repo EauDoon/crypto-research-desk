@@ -2,8 +2,10 @@ import { report, inputsByReceipt } from './forecast-ledger.js';
 import { scoreProbabilities } from './packet-outcomes.js';
 import { timestamp } from './packet-validate.js';
 
-const FORMAT = 'crypto-research-coverage.v1';
-const SCALE = 100000000; // Percentages have at most two decimals; squared probabilities use 1e-8 units.
+import { SCALE, compareUniform, sharedTargetBounds } from './forecast-targets.js';
+
+const LEGACY_FORMAT = 'crypto-research-coverage.v1';
+const FORMAT = 'crypto-research-coverage.v2';
 const description = 'Original registrations only, grouped by packet kind and horizon. Unresolved eligible cases can take any of the three registered outcomes, including a zero-probability forecast outcome. The range is a conservative per-case envelope. Extremes need not occur together for shared targets. It is not a confidence interval or a measure of forecasting skill. Local event hashes do not authenticate evidence, identity or time.';
 
 function caseRow(forecast, horizon, spec, validTime) {
@@ -40,21 +42,14 @@ function summarize(kind, horizon, rows) {
     }
   }
   const denominator = eligible * SCALE;
-  // Compare the unrounded totals with 2/3 using exact safe-integer arithmetic.
-  let comparison = 'no_eligible_cases';
-  if (eligible) {
-    if (3 * high < 2 * denominator) comparison = 'below_uniform';
-    else if (3 * low > 2 * denominator) comparison = 'above_uniform';
-    else if (3 * low === 2 * denominator && high === low) comparison = 'equals_uniform';
-    else comparison = 'includes_uniform';
-  }
+  const comparison = compareUniform(low,high,eligible);
   return {kind,horizon,registered:rows.length,eligible,scored,missing:eligible-scored,excluded,
     observedMeanBrier:scored ? observed / (scored * SCALE) : null,
     lowerMeanBrier:eligible ? low / denominator : null,upperMeanBrier:eligible ? high / denominator : null,
     uniformBrier:2/3,comparison};
 }
 
-export async function coverageAudit(ledger, asOf=new Date().toISOString(), now=Date.now()) {
+async function buildCoverage(ledger, asOf, now, shared) {
   const audit = await report(ledger,asOf,now);
   const cutoff = timestamp(audit.asOf);
   const events = ledger.events.filter(e => timestamp(e.at) <= cutoff);
@@ -69,12 +64,22 @@ export async function coverageAudit(ledger, asOf=new Date().toISOString(), now=D
       cases.push(row);
       const key = JSON.stringify([row.kind,row.horizon]);
       if (!buckets.has(key)) buckets.set(key,[]);
-      buckets.get(key).push(row);
+      buckets.get(key).push({row,asset:packet.asset,spec:packet.horizons[i],observedPrice:h.observedPrice});
     }
   }
-  const groups = Array.from(buckets.values(), rows => summarize(rows[0].kind,rows[0].horizon,rows));
-  return {format:FORMAT,asOf:new Date(cutoff).toISOString(),head:events.at(-1)?.hash ?? null,
-    eventCount:events.length,groups,cases,limitation:description};
+  const groups = Array.from(buckets.values(), entries => {
+    const rows = entries.map(entry=>entry.row);
+    const group = summarize(rows[0].kind,rows[0].horizon,rows);
+    if (shared) group.sharedTargets = sharedTargetBounds(entries);
+    return group;
+  });
+  const limitation = shared ? description + ' The conditional calculation assumes one close per exact symbol, venue, currency and target instant within each group. Agreed scored prices constrain hypothetical losses. Conflicting scored prices prevent a joint bound. Missing cases keep their original evidence state.' : description;
+  return {format:shared ? FORMAT : LEGACY_FORMAT,asOf:new Date(cutoff).toISOString(),head:events.at(-1)?.hash ?? null,
+    eventCount:events.length,groups,cases,limitation};
+}
+
+export function coverageAudit(ledger, asOf=new Date().toISOString(), now=Date.now()) {
+  return buildCoverage(ledger,asOf,now,true);
 }
 
 function ordered(value) {
@@ -86,8 +91,8 @@ function ordered(value) {
 }
 
 export async function verifyCoverage(ledger, audit, now=Date.now()) {
-  if (audit?.format !== FORMAT || timestamp(audit.asOf) === null) throw new Error('Supply a dated coverage audit.');
-  const replayed = await coverageAudit(ledger,audit.asOf,now);
+  if (![FORMAT,LEGACY_FORMAT].includes(audit?.format) || timestamp(audit.asOf) === null) throw new Error('Supply a dated coverage audit.');
+  const replayed = await buildCoverage(ledger,audit.asOf,now,audit.format === FORMAT);
   if (replayed.head !== audit.head || replayed.eventCount !== audit.eventCount) {
     throw new Error('The event history at this cutoff differs from the coverage audit.');
   }

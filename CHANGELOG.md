@@ -6,6 +6,10 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-11-30
+
+- The forecast register and CLI now show the mean losses attainable when several cases share one closing price. Each target lists its cases, settled prices and endpoint witnesses. A disagreement between settled prices withholds the shared result. Historical exports from the 2.3 workbench still verify.
+
 ## [2.3.0] - 2026-11-30
 
 - The offline register now shows how missing or disputed observations affect the arithmetic of a cohort's mean Brier score. Inspect every included or excluded original horizon, compare the bounds with a fixed uniform forecast, export an audit at a chosen cutoff and replay it against the register to verify its contents.
