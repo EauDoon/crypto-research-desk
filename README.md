@@ -39,6 +39,19 @@ Packet checks expose each pass or warning as text to screen readers. The include
 5. Use `Export JSON`, `Export packet bundle`, `Export check receipt`, `Export scenario CSV`, `Export brief`, or `Print / PDF` to retain the packet, local check, scenarios, brief, or print view. `Export independent review handoff` creates the rationale-stripped review input. Every fixture value is synthetic and does not establish forecast validity, expected returns, or real returns.
 6. Without a browser, `npm run check:packet -- examples/demo-packet.json` checks the same DEMO packet with the workbench's import rules and prints its check receipt. Pass an exported packet or bundle instead, add `--receipt <receipt.json>` to verify a saved receipt, or `--require-chart` to fail unless the chart gate is open. See [Check a packet offline](docs/WORKBENCH.md#check-a-packet-offline).
 
+## Resolve a forecast after its horizons mature
+
+Save a normal check receipt **before** the outcome, alongside the packet. Create an observation worksheet, fill only the horizons for which you retained a source, then score it offline:
+
+```sh
+node tools/score-outcomes.mjs packet.json receipt.json --template > outcomes.json
+node tools/score-outcomes.mjs packet.json receipt.json outcomes.json --as-of 2026-11-30T12:00:00Z
+```
+
+Use the named venue and quote currency, the price at the exact horizon end, capture timestamp, source URL and SHA-256 of your retained capture. The packet digest guards against silent revisions. Unfilled rows stay unknown; later captures are excluded from an earlier cutoff. A receipt created after a given horizon cannot score it. Use `tools/freeze-receipt.mjs` to hash a local capture. This is a retrospective research record, not a price feed or a trading backtest.
+
+Each eligible horizon is resolved against the original half-open intervals and gets an unscaled multiclass Brier score, improvement versus a uniform three-case baseline, normalized ordered ranked probability score and log loss in nats. Zero probability on the observed outcome is infinite log loss, not zero or a capped score. Scores stay separate across overlapping horizons. A locally dated receipt is not independent evidence that a forecast existed before the outcome.
+
 ## What this repo is for
 
 1. **Define the team.** Five read-only specialists plus a Chief who routes, synthesizes, and delivers one brief.

@@ -6,6 +6,8 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+- Added offline, receipt-bound horizon resolution and proper scoring of supplied observations. Capture hashing now verifies and reads one file descriptor.
+
 ### Changed
 
 - The research route map highlights the selected stage’s handoffs and frames each route for its stage count. Rotated labels stay inside the map and avoid neighboring labels. The desktop inspector sits beside the map, and phone users can jump directly to the selected stage details.
