@@ -130,6 +130,36 @@ Export the audit from the browser or CLI to retain its exact event count, event-
 
 **Round-four acceptance.** The test suite exercises the reversal above and independently enumerates nine complete assignments for an asymmetric cohort with one missing and one disputed case. Additional cases check exact ties, zero eligible cases, late entries, legacy input dates, original-only lineage, restart and recovery, falsified arithmetic and mismatched history. The new report is additive. Version 2.3 keeps the 2.2 event format and reads existing databases and backups without migration.
 
+## Audit multiple forecasts for one closing price
+
+Two original forecasts can describe the same close. Their separate best-case scores may require different prices. In the browser, restore a backup, select the UTC cutoff and run the missing-outcome audit. Read the per-case range alongside the shared-price range. Select a cohort and horizon to find the member case IDs, settled prices and the prices that attain the lowest and highest mean losses.
+
+Within each packet kind and horizon, the audit groups eligible originals by exact symbol, venue, quote currency and absolute target instant. Equivalent UTC offsets identify the same instant. Spelling differences stay separate. When no case has a settled price, the calculation considers each registered interval's lower endpoint, including zero. Intervals include the lower endpoint and exclude the upper one. Each distinct interval combination has a representative among these prices. On ties the report shows the lowest qualifying price. Each case carries equal weight in its cohort, including cases sharing a target.
+
+When the settled cases agree on a price, that price constrains the hypothetical outcomes for their target. Cases without usable evidence still count as missing. Individually disputed or withdrawn observations supply no settled price. If two settled cases disagree, inspect the two prices and their evidence in the register. The report withholds the conditional bounds for that target and its cohort. Other target details and the independent-case range remain available. Event custody at the selected cutoff determines which prices enter the calculation.
+
+### Reproduce the opposing forecasts
+
+```sh
+mkdir -p work
+node examples/synthetic-shared-target.mjs > work/shared-target.json
+node tools/forecast-register.mjs work/shared-target.sqlite restore work/shared-target.json
+node tools/forecast-register.mjs work/shared-target.sqlite coverage 2026-08-20T22:00:00Z > work/shared-early.json
+node tools/forecast-register.mjs work/shared-target.sqlite coverage 2026-08-20T23:00:00Z
+node tools/forecast-register.mjs work/shared-target.sqlite coverage 2026-08-20T23:30:00Z
+node tools/forecast-register.mjs work/shared-target.sqlite verify-coverage work/shared-early.json
+```
+
+| Synthetic 12-hour cases at the cutoff | Independent mean Brier range | Shared-price mean Brier range |
+| --- | --- | --- |
+| 22:00 UTC, one certain Bear and one certain Bull, both missing | 0 to 2 | 1 to 2. Prices 0 and 94 attain the two endpoints. |
+| 23:00 UTC, one case settles at 90 | 0 to 1 | 1 at price 90. One case still has no observation. |
+| 23:30 UTC, the second case settles at 110 | 0 to 0 | Withheld. The two settled prices disagree. |
+
+The shared-price assumption applies only when the cases truly refer to one comparable close. Exact metadata alone cannot establish a source's price definition or authenticate a capture. These figures describe arithmetic on the registered cases. The examples use fictional evidence; they do not estimate returns, predictive skill or confidence.
+
+**Compatibility.** The 2.4 workbench exports `crypto-research-coverage.v2` reports and verifies both versions against the historical register. Use 2.4 or later to verify an export with shared-price witnesses. Existing SQLite databases, browser registers and backups require no migration. The research core remains version 1.1.0.
+
 ## Acceptance ledger
 
 In 1.12 the operator collected individual packet, receipt and worksheet files and ran a one-shot score. The register adds the following workflow. Existing validation and scoring formulas are reused.

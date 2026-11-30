@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
 import { emptyLedger, appendEvent } from '../../web/forecast-ledger.js';
+import { syntheticSharedTargetArchive } from '../../examples/synthetic-shared-target.mjs';
 import { examplePacket } from '../../web/example.js';
 import { validationReceipt } from '../../web/packet-receipts.js';
 
@@ -447,4 +448,76 @@ test('compute missing-outcome bounds, inspect excluded cases, and verify coverag
   await checkAccessibility(page);
   await page.setViewportSize({ width:320, height:700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('shared-target model moves from free prices to an anchor and conflicting evidence, preserving historical results', async ({ page, browser }) => {
+  test.setTimeout(90000);
+  await openRegister(page, final);
+  await page.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('synthetic.json', JSON.stringify(await syntheticSharedTargetArchive())));
+  await page.getByRole('button', { name:'Restore backup' }).click();
+  await expect(page.getByRole('status')).toHaveText('Backup verified and restored.');
+  const apply = async (tab, time) => {
+    await tab.getByLabel(/View as of/).fill('2026-08-20T' + time + ':00Z');
+    await tab.getByRole('button', { name:'Apply cutoff' }).click();
+    await expect(tab.locator('#coverage-results')).toBeHidden();
+    await tab.getByRole('button', { name:'Run coverage audit' }).click();
+    await expect(tab.locator('#coverage-results')).toBeVisible();
+    await tab.getByLabel('Inspect cohort and horizon').selectOption({ label:'synthetic · 12h' });
+  };
+  await apply(page, '10:00');
+  await expect(page.locator('#shared-summary')).toContainText('No eligible cases');
+  await apply(page, '22:00');
+  await expect(page.locator('#shared-summary')).toContainText('Independent-case mean Brier is 0 to 2.');
+  await expect(page.locator('#shared-summary')).toContainText('Shared-target mean Brier is 1 to 2.');
+  const targets = page.locator('#shared-targets');
+  await expect(targets).toContainText('demo-bear, demo-bull');
+  await expect(targets).toContainText('No accepted price');
+  const historical = await download(page, 'Download coverage audit');
+  const audit = JSON.parse(historical);
+  expect(audit.format).toBe('crypto-research-coverage.v2');
+  const group = audit.groups.find(g => g.horizon === '12h');
+  expect(group.sharedTargets.targets[0]).toMatchObject({ scored:0, missing:2, status:'free_price' });
+  expect(group.sharedTargets.targets[0].lowerWitnessPrice).toEqual(expect.any(Number));
+  expect(group.sharedTargets.targets[0].upperWitnessPrice).toEqual(expect.any(Number));
+  await apply(page, '23:00');
+  await expect(targets).toContainText('Anchored to accepted price');
+  await expect(targets).toContainText('90 / 90');
+  await expect(page.locator('#shared-summary')).toContainText('Shared-target mean Brier is 1 (fixed)');
+  await expect(page.locator('#coverage-cases')).toContainText('observation unavailable');
+  await apply(page, '23:30');
+  await expect(targets).toContainText('Conflicting accepted prices');
+  await expect(targets).toContainText('90, 110');
+  await expect(page.locator('#shared-summary')).toContainText('Shared-target mean withheld');
+  await expect(page.locator('#shared-summary')).toContainText('Independent-case mean Brier is 0 (fixed)');
+  await page.getByRole('button', { name:'Show latest' }).click();
+  await expect(page.getByRole('status')).toContainText('Viewing the latest');
+  const backup = await download(page, 'Export full backup');
+  const recovered = await browser.newContext({ baseURL:page.url() });
+  try {
+    const restored = await recovered.newPage();
+    await openRegister(restored, final);
+    await restored.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('backup.json', backup));
+    await restored.getByRole('button', { name:'Restore backup' }).click();
+    await expect(restored.getByRole('status')).toHaveText('Backup verified and restored.');
+    await apply(restored, '22:00');
+    expect(await download(restored, 'Download coverage audit')).toEqual(historical);
+    await restored.getByText('Verify a coverage audit', { exact:true }).click();
+    await restored.getByLabel(/Coverage audit JSON/).setInputFiles(jsonFile('historical.json', historical));
+    await restored.getByRole('button', { name:'Verify audit file' }).click();
+    await expect(restored.locator('#coverage-verdict')).toContainText(audit.head);
+    await restored.getByRole('button', {name:'Run coverage audit'}).click();
+    await expect(restored.locator('#coverage-verdict')).toBeHidden();
+    const legacy = await readFile(new URL('../fixtures/shared-target-coverage-v1.json', import.meta.url));
+    await restored.getByLabel(/Coverage audit JSON/).setInputFiles(jsonFile('coverage-v1.json', legacy));
+    await restored.getByRole('button', { name:'Verify audit file' }).click();
+    await expect(restored.getByRole('status')).toHaveText('Coverage audit verified.');
+    await expect(restored.locator('#coverage-verdict')).toContainText(JSON.parse(legacy).head);
+    const forged = structuredClone(audit);
+    forged.groups.find(g => g.horizon === '12h').sharedTargets.lowerMeanBrier = 0;
+    await restored.getByLabel(/Coverage audit JSON/).setInputFiles(jsonFile('edited.json', JSON.stringify(forged)));
+    await restored.getByRole('button', { name:'Verify audit file' }).click();
+    await expect(restored.getByRole('alert')).toContainText('differs');
+    await expect(restored.locator('#coverage-verdict')).toBeHidden();
+    await checkAccessibility(restored);
+  } finally { await recovered.close(); }
 });
