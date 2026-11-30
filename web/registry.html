@@ -58,6 +58,8 @@
         <h2 id="register-heading">Register a forecast</h2>
         <p>In the workbench, choose <strong>Export packet bundle</strong>, or export the packet and its check receipt separately. Registration records the current local time.</p>
         <form id="register">
+          <label>Registration type and predecessor<select name="predecessor"><option value="">Independent forecast</option></select></label>
+          <label id="revision-reason" hidden>Revision reason<textarea name="reason" maxlength="2000"></textarea></label>
           <label>Forecast ID<input name="id" required maxlength="64" autocomplete="off" placeholder="study-01"></label>
           <label>Packet or bundle JSON<input type="file" name="packet" accept=".json,application/json" required></label>
           <label>Check receipt JSON (separate packet only)<input type="file" name="receipt" accept=".json,application/json"></label>
@@ -69,6 +71,14 @@
           <label>Selected forecast<select id="forecast"></select></label></div>
         <p id="identity"></p>
         <div id="horizons"></div>
+        <div id="revision-view" hidden>
+          <h3>Forecast revisions</h3>
+          <p id="family"></p>
+          <div id="revision-chain"></div>
+          <div id="revision-pair"></div>
+          <p>Probability changes use percentage points in bear, base and bull order. Brier change is the successor score minus the predecessor score. A target mismatch shows the prior horizon with the same label for context. Input time mismatch means a retained input postdates its receipt.</p>
+          <div id="revision-horizons"></div>
+        </div>
         <div id="captures"></div>
         <div data-current id="workflow">
           <details><summary>Retain an observation</summary>
@@ -102,7 +112,7 @@
         <details><summary>Event history</summary><div id="history"></div></details>
       </section>
       <section aria-labelledby="cohorts-heading"><h2 id="cohorts-heading">Cohort audit</h2>
-        <p>Coverage and scores are grouped by packet kind and horizon. Overlapping horizons are separate. These observations do not establish forecasting skill.</p>
+        <p>Coverage and scores count original registrations by packet kind and horizon. Compare successor records under Forecast revisions. These observations do not establish forecasting skill.</p>
         <div id="cohorts"></div><button type="button" id="report">Download as-of report</button>
       </section>
       <section aria-labelledby="backup-heading" data-current><h2 id="backup-heading">Backup and recovery</h2>

@@ -6,6 +6,11 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-30
+
+- Register checked successor forecasts from a case's current chain tip. Compare versions at shared absolute targets with matching scenario ranges and independent outcome evidence. Historical views and portable backups retain original cases, reviews and tasks.
+- New registrations require every known input and the recorded risk review to be available by the receipt timestamp. Existing archives with a receipt inside the editor's former clock-skew allowance remain inspectable. Comparisons with those inputs withhold deltas.
+
 ## [2.1.0] - 2026-11-30
 
 - Reviews now create trackable follow-ups in the offline register. Assign an owner and deadline, record evidence-backed or procedural closure, reopen with a reason, and replay the queue at earlier cutoffs in both the browser and CLI. A later withdrawal flags its affected closure for review.

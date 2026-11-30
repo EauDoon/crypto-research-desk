@@ -8,6 +8,8 @@ import { appendEvent, emptyLedger, verifyLedger, report, MAX_LEDGER_BYTES } from
 const usage = `node tools/forecast-register.mjs DATABASE COMMAND [arguments]
   init
   register ID PACKET.json RECEIPT.json
+  supersede PREDECESSOR_ID NEW_ID PACKET.json RECEIPT.json REASON
+  revisions [AS_OF]
   observe ID HORIZON CAPTURE.json [SOURCE_ARTIFACT]
   adjudicate ID HORIZON OBSERVATION_SHA256 REASON
   withdraw ID HORIZON OBSERVATION_SHA256 REASON
@@ -22,13 +24,15 @@ const usage = `node tools/forecast-register.mjs DATABASE COMMAND [arguments]
   restore BACKUP.json
 
 Output is JSON. A restore requires a new or empty workspace. Capture URLs remain local metadata.`;
-const arity = {init:[0],register:[3],observe:[3,4],adjudicate:[4],withdraw:[4],review:[4],
+const arity = {init:[0],register:[3],supersede:[5],revisions:[0,1],observe:[3,4],adjudicate:[4],withdraw:[4],review:[4],
   assign:[6],close:[4,6],reopen:[4],'follow-ups':[0,1],report:[0,1],verify:[0],backup:[0],restore:[1]};
 
 async function commandFor(type,[id,...args]) {
-  if (type === 'register') {
-    const [packet,receipt] = await Promise.all([readJsonFile(args[0],MAX_JSON_INPUT_BYTES),readJsonFile(args[1],65536)]);
-    return {type,id,packet,receipt};
+  if (type === 'register' || type === 'supersede') {
+    const [packetPath,receiptPath] = type === 'register' ? args : args.slice(1);
+    const [packet,receipt] = await Promise.all([readJsonFile(packetPath,MAX_JSON_INPUT_BYTES),readJsonFile(receiptPath,65536)]);
+    return type === 'register' ? {type,id,packet,receipt} :
+      {type,id:args[0],predecessorId:id,packet,receipt,reason:args[3]};
   }
   if (type === 'observe') {
     const observation = {type,id,horizon:args[0],capture:await readTextFile(args[1],16384)};
@@ -49,7 +53,7 @@ async function commandFor(type,[id,...args]) {
 async function run(path,type,args) {
   if (!path || path === ':memory:' || !Object.hasOwn(arity,type) || !arity[type].includes(args.length)) throw new Error(usage);
   const create = type === 'init' || type === 'restore';
-  const readOnly = ['report','follow-ups','verify','backup'].includes(type);
+  const readOnly = ['report','revisions','follow-ups','verify','backup'].includes(type);
   if (!create && !existsSync(path)) throw new Error('Workspace does not exist. Use init first.');
   let imported, command;
   if (type === 'restore') {
@@ -69,9 +73,10 @@ async function run(path,type,args) {
     }
     const ledger = parseLedger(db.prepare('SELECT body FROM forecast_register_v2 WHERE id=1').get().body);
     let result;
-    if (type === 'report' || type === 'follow-ups') {
+    if (['report','revisions','follow-ups'].includes(type)) {
       const audit = await report(ledger,args[0]);
-      result = type === 'report' ? audit : {asOf:audit.asOf,followUps:audit.followUps};
+      if (type === 'revisions') result = {asOf:audit.asOf,revisions:audit.revisions};
+      else result = type === 'report' ? audit : {asOf:audit.asOf,followUps:audit.followUps};
     }
     else if (type === 'backup' || type === 'verify' || type === 'init') {
       await verifyLedger(ledger);
