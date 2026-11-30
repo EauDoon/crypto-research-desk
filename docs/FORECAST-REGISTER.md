@@ -1,0 +1,76 @@
+# Forecast register and retrospective audit
+
+The packet editor remains the place to prepare and check research. Open **Forecast register** from the workbench to log a checked packet. A register owns a collection of forecasts and their retained observations. The browser stores it in IndexedDB on that browser origin. The Node 24 CLI uses a local SQLite file. Both read the same portable backup and apply the same rules.
+
+## Try a complete offline case
+
+Use the synthetic handoff in [examples/synthetic-register.json](../examples/synthetic-register.json). It contains one fictional packet, its local check receipt, and two conflicting observations for the 12-hour horizon, each with its original source fixture.
+
+1. Open the register in a fresh browser profile and restore the example backup. The queue shows four horizon rows. The 12-hour row reads *disputed*. The three remaining rows lack observations.
+2. Apply the cutoff `2026-08-20T21:02:00Z`. Only the first observation had entered custody. The lower boundary of 94 belongs to Base. Show latest to return to both recorded prices. Each source and the exact submitted observation bytes can be downloaded.
+3. Select an observation from the evidence decision form, choose adjudication, explain the resolution and record it. The selected observation now supplies the retrospective score. A subsequent observation opens the dispute again when the active prices differ.
+4. File a retrospective with an alias, a lesson and a follow-up. Withdraw the selected observation with a reason. The first review retains its original score snapshot while the current outcome follows the remaining evidence. File a second review to document the correction.
+5. Inspect coverage for each horizon and packet kind. Export a dated report for a read-only handoff or the full backup for recovery. Restore the backup into a fresh CLI database or empty browser register. Reloading a browser tab or restarting the CLI preserves committed events.
+
+A compact CLI walkthrough of the same case follows. Replace the sample digest placeholder with the full observation ID from the report. Run the commands from the repository root in a writable directory, with the database under the ignored `work/` directory.
+
+```sh
+mkdir -p work
+node tools/forecast-register.mjs work/study.sqlite restore examples/synthetic-register.json
+node tools/forecast-register.mjs work/study.sqlite report 2026-08-20T21:02:00Z
+node tools/forecast-register.mjs work/study.sqlite report
+node tools/forecast-register.mjs work/study.sqlite adjudicate demo-aug20 12h OBSERVATION_SHA256 "Checked the fictional venue record."
+node tools/forecast-register.mjs work/study.sqlite review demo-aug20 "Local reviewer" "Sources differed at the close." "Retain a venue-native boundary record."
+node tools/forecast-register.mjs work/study.sqlite verify
+node tools/forecast-register.mjs work/study.sqlite backup > work/handoff.json
+node tools/forecast-register.mjs work/recovered.sqlite restore work/handoff.json
+```
+
+## Start with an existing packet
+
+Export the packet and its matching check receipt from the packet editor. The browser also accepts the editor's packet bundle. Register early enough for each desired horizon. The register dates an event from the local clock when it starts validating the write. An event appears in the workspace only after the storage transaction commits. Importing a historical packet retains its original definition and receipt while marking horizons already ended at registration as late. The original `score-outcomes.mjs` workflow keeps its receipt-only rules for existing worksheets.
+
+```sh
+node tools/forecast-register.mjs work/new.sqlite init
+node tools/forecast-register.mjs work/new.sqlite register case-001 packet.json receipt.json
+node tools/forecast-register.mjs work/new.sqlite observe case-001 12h observation.json retained-public-source.txt
+node tools/forecast-register.mjs work/new.sqlite report
+```
+
+An observation is a UTF-8 JSON file of at most 16 KiB. The seven fields below come from the named packet and the researcher's retained record. Preserve exact timestamp, price, venue, denomination and source. Prices at a shared interval boundary fall into the upper interval. One optional source artifact, up to 64 KiB, can accompany an observation. The register hashes both the exact worksheet bytes and the optional source artifact separately. A matching hash verifies retained bytes. Assessing whether those bytes substantiate the price belongs to the reviewer. Include only public research records or synthetic fixtures.
+
+```json
+{
+  "symbol": "DEMO",
+  "quoteCurrency": "USD",
+  "venue": "Fictional reference venue",
+  "observedAt": "2026-08-20T21:00:00Z",
+  "capturedAt": "2026-08-20T21:01:00Z",
+  "price": 94,
+  "sourceUrl": "https://example.com/fictional-capture-1"
+}
+```
+
+## Acceptance ledger
+
+In 1.12 the operator collected individual packet, receipt and worksheet files and ran a one-shot score. The register adds the following workflow. Existing validation and scoring formulas are reused.
+
+| Capability | Operator-visible result |
+| --- | --- |
+| Immutable registration | Unique case ID and packet digest bind the checked definition and record custody separately from receipt creation. |
+| Maturity queue | One due-date list across registered forecasts distinguishes pending horizons, late registrations, gaps, disputes and scored outcomes. |
+| Evidence custody | Recover original submitted input and optional source bytes with separate digests. |
+| Dispute detection | Conflicting active prices withhold a score and retain both sources. |
+| Adjudication | A reasoned choice selects the source and records the decision lifecycle. |
+| Withdrawal | Retract a flawed observation and recompute the result without deleting history. |
+| Point-in-time audit | Reconstruct the register from events recorded by the chosen cutoff, including earlier dispute states. |
+| Retrospective reviews | Record an alias, lesson, follow-up and exact evidence/score snapshot. Later changes visibly flag outdated reviews. |
+| Cohort evaluation | View scored count, population, exclusions and conditional mean Brier separately by horizon and packet kind. |
+| Handoff and recovery | Restore a bounded, verified archive into an empty workspace; browser and CLI exchange identical events. |
+| Custody trail | Inspect sequence, registration digest, observations, decisions and reasons. Verification checks all event links and replays rules. |
+
+Backups support 512 events and 4 MiB per workspace. Keep a copy before clearing site data or changing origins. Competing CLI writers serialize. Browser writes detect a stale tab and ask the operator to reload. An interrupted write has no partial event.
+
+Times, source assertions and reviewer names are local declarations. Anyone who controls the workspace can reproduce the hash chain or replay an earlier valid backup. Independent timestamping and authenticated reviewer identity require external evidence. Scores cover the supplied observations and describe no trading performance.
+
+Run `node --test tests/forecast-register.test.mjs` for custody, horizon, integrity, cohort, concurrency and restart acceptance. The Playwright registry suite exercises the linked browser workflow and cross-tab conflicts.

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Keep a local register of frozen forecast packets, retained observations, and retrospective reviews.">
+  <title>Forecast register | Crypto Research Desk</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/registry.css">
+  <script src="/app-registry.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to forecast register</a>
+  <header><a href="/">Crypto Research Desk</a><span>Local workspace</span></header>
+  <main id="main">
+    <h1>Forecast register</h1>
+    <p class="intro">Freeze a packet, retain its horizon observations and review what happened. This register is stored in this browser profile. Export a backup to keep it.</p>
+    <p id="status" role="status" tabindex="-1">Opening local storage…</p>
+    <p id="error" role="alert" tabindex="-1" hidden></p>
+    <noscript>Enable JavaScript to open the local register.</noscript>
+    <div id="workspace" hidden>
+      <section aria-labelledby="queue-heading">
+        <div class="section-bar">
+          <h2 id="queue-heading">Horizon queue</h2>
+          <form id="filter">
+            <label>View as of (timestamp with offset)<input name="cutoff" placeholder="YYYY-MM-DDThh:mm:ssZ"></label>
+            <button>Apply cutoff</button><button type="button" id="latest">Show latest</button>
+          </form>
+        </div>
+        <p id="summary"></p>
+        <div id="queue"></div>
+      </section>
+      <section aria-labelledby="register-heading" data-current>
+        <h2 id="register-heading">Register a forecast</h2>
+        <p>In the workbench, choose <strong>Export packet bundle</strong>, or export the packet and its check receipt separately. Registration records the current local time.</p>
+        <form id="register">
+          <label>Forecast ID<input name="id" required maxlength="64" autocomplete="off" placeholder="study-01"></label>
+          <label>Packet or bundle JSON<input type="file" name="packet" accept=".json,application/json" required></label>
+          <label>Check receipt JSON (separate packet only)<input type="file" name="receipt" accept=".json,application/json"></label>
+          <button>Register forecast</button>
+        </form>
+      </section>
+      <section aria-labelledby="record-heading" id="record" hidden>
+        <div class="section-bar"><h2 id="record-heading">Forecast record</h2>
+          <label>Selected forecast<select id="forecast"></select></label></div>
+        <p id="identity"></p>
+        <div id="horizons"></div>
+        <div id="captures"></div>
+        <div data-current id="workflow">
+          <details><summary>Retain an observation</summary>
+            <p>Use an exact horizon-end capture from the registered venue and quote currency. Download a worksheet and complete the capture time, price and public source URL. The register keeps the UTF-8 JSON text. Attach a local source artifact to retain its original bytes and digest. The source URL is supplied metadata.</p>
+            <form id="observe">
+              <label>Observation horizon<select name="horizon"></select></label>
+              <button type="button" id="worksheet">Download capture worksheet</button>
+              <label>Completed capture JSON (up to 16 KiB)<input type="file" name="capture" accept=".json,application/json" required></label>
+              <label>Source artifact (optional, up to 64 KiB)<input type="file" name="artifact"></label>
+              <button>Retain capture</button>
+            </form>
+          </details>
+          <details><summary>Resolve or withdraw evidence</summary>
+            <form id="decide">
+              <label>Retained observation<select name="observation" required></select></label>
+              <label>Decision<select name="action"><option value="adjudicate">Select observation for scoring</option><option value="withdraw">Withdraw observation</option></select></label>
+              <label>Decision reason<textarea name="reason" required></textarea></label>
+              <button>Record decision</button>
+            </form>
+          </details>
+          <details><summary>File a retrospective</summary>
+            <form id="review">
+              <label>Reviewer alias<input name="reviewer" required></label>
+              <label>Lesson from this forecast<textarea name="lesson" required></textarea></label>
+              <label>Follow-up for future research<textarea name="followUp" required></textarea></label>
+              <button>File review</button>
+            </form>
+          </details>
+        </div>
+        <h3>Retrospectives</h3><div id="reviews"></div>
+        <details><summary>Event history</summary><div id="history"></div></details>
+      </section>
+      <section aria-labelledby="cohorts-heading"><h2 id="cohorts-heading">Cohort audit</h2>
+        <p>Coverage and scores are grouped by packet kind and horizon. Overlapping horizons are separate. These observations do not establish forecasting skill.</p>
+        <div id="cohorts"></div><button type="button" id="report">Download as-of report</button>
+      </section>
+      <section aria-labelledby="backup-heading" data-current><h2 id="backup-heading">Backup and recovery</h2>
+        <p>A backup includes the packets, retained capture text and decision history. Restore a verified backup into an empty register. Keep exported files on a trusted device.</p>
+        <button type="button" id="backup">Export full backup</button>
+        <form id="restore"><label>Register backup JSON (up to 4 MiB)<input type="file" name="bundle" accept=".json,application/json" required></label><button>Restore backup</button></form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

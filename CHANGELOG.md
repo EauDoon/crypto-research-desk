@@ -6,6 +6,11 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-30
+
+- The offline forecast register adds pre-outcome custody, retained observation and source bytes, conflict adjudication, retrospective snapshots, cohort coverage and point-in-time reports. The browser and SQLite CLI can exchange verified backups. See the [workflow and migration notes](docs/FORECAST-REGISTER.md).
+- The new register requires custody before a horizon ends and holds conflicting observations until resolved. Existing packet, check receipt and direct scorecard formats retain their original semantics. The exact-byte research core remains at 1.1.0.
+
 - Added offline, receipt-bound horizon resolution and proper scoring of supplied observations. Capture hashing now verifies and reads one file descriptor.
 
 ### Changed

@@ -82,9 +82,17 @@ function decimalKey(token) {
 
 // A bounded JSON reader rejects duplicate keys before information is lost by JSON.parse.
 export function parsePacket(text) {
-  if (typeof text !== 'string' || text.length > MAX_JSON_INPUT_BYTES
-    || new TextEncoder().encode(text).length > MAX_JSON_INPUT_BYTES) {
-    throw new Error('Use UTF-8 JSON no larger than 320 KiB.');
+  return parseBoundedJson(text, MAX_JSON_INPUT_BYTES, 10000, 16, 128);
+}
+
+// Backups contain multiple already bounded packets and up to 512 events.
+export function parseLedger(text) {
+  return parseBoundedJson(text, 4 * 1024 * 1024, 500000, 24, 512);
+}
+
+function parseBoundedJson(text, byteLimit, nodeLimit, depthLimit, arrayLimit) {
+  if (typeof text !== 'string' || text.length > byteLimit || new TextEncoder().encode(text).length > byteLimit) {
+    throw new Error('Use UTF-8 JSON no larger than ' + byteLimit / 1024 + ' KiB.');
   }
   if (!wellFormed(text)) throw new Error('Use well-formed Unicode without unpaired surrogate code units.');
   let position = 0;
@@ -111,7 +119,7 @@ export function parsePacket(text) {
   }
   function value(depth) {
     space();
-    if (++nodes > 10000 || depth > 16) fail('Packet is too complex.');
+    if (++nodes > nodeLimit || depth > depthLimit) fail('Packet is too complex.');
     if (text[position] === '"') return string();
     if (text[position] === '{') {
       position++;
@@ -143,7 +151,7 @@ export function parsePacket(text) {
       space();
       if (text[position] === ']') { position++; return result; }
       while (position < text.length) {
-        if (result.length >= 128) fail('An array exceeds 128 entries.');
+        if (result.length >= arrayLimit) fail('An array exceeds ' + arrayLimit + ' entries.');
         result.push(value(depth + 1));
         space();
         if (text[position] === ']') { position++; return result; }

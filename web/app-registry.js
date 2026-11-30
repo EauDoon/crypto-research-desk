@@ -1,0 +1,302 @@
+import { $, element } from './app-utils.js';
+import { parseLedger, parsePacket } from './packet-parse.js';
+import { emptyLedger, appendEvent, verifyLedger, report } from './forecast-ledger.js';
+import { timestamp } from './packet-validate.js';
+import { MAX_JSON_INPUT_BYTES } from './packet-constants.js';
+
+let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
+const field = (form, name) => $(form).elements.namedItem(name);
+const label = value => String(value).replaceAll('_', ' ');
+const valueOrDash = value => value ?? '—';
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('crypto-research-forecast-register', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('journal');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+    request.onblocked = () => reject(new Error('Close other register tabs and reload to open storage.'));
+  });
+}
+
+function load() {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('journal').objectStore('journal').get('current');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function refreshStored() {
+  const saved = await load();
+  if (saved !== undefined && (!saved || !Number.isSafeInteger(saved.revision) || saved.revision < 1)) {
+    throw new Error('Local register metadata failed verification. Stored data was preserved.');
+  }
+  const current = saved === undefined ? emptyLedger() : saved.ledger;
+  await verifyLedger(current);
+  revision = saved?.revision ?? 0;
+  ledger = current;
+}
+
+// All asynchronous hashing and validation finish before starting the transaction.
+// IndexedDB serializes competing writes; the revision read and put are atomic.
+function persist(next) {
+  return new Promise((resolve, reject) => {
+    let stale = false;
+    const transaction = db.transaction('journal', 'readwrite');
+    const store = transaction.objectStore('journal');
+    const current = store.get('current');
+    current.onsuccess = () => {
+      if ((current.result?.revision ?? 0) !== revision) {
+        stale = true;
+        transaction.abort();
+      } else {
+        store.put({ revision: revision + 1, ledger: next }, 'current');
+      }
+    };
+    transaction.oncomplete = () => { revision++; ledger = next; resolve(); };
+    transaction.onabort = () => reject(stale
+      ? new Error('Another tab saved changes. Reload to read them before retrying.')
+      : transaction.error ?? new Error('The register could not be saved.'));
+  });
+}
+
+async function textFile(file, limit) {
+  if (!file || !file.size || file.size > limit) throw new Error('Choose a nonempty file within the indicated size limit.');
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
+}
+
+function download(value, filename) {
+  const data = value instanceof Uint8Array ? new Blob([value], { type: 'application/octet-stream' })
+    : new Blob([typeof value === 'string' ? value : JSON.stringify(value, null, 2) + '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(data);
+  const a = element('a');
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+function table(id, title, headings, rows, empty) {
+  const target = $(id);
+  target.replaceChildren();
+  if (!rows.length) {
+    target.append(element('p', empty));
+    return;
+  }
+  const container = element('div', undefined, 'scroll');
+  container.tabIndex = 0;
+  container.setAttribute('role', 'region');
+  container.setAttribute('aria-label', title);
+  const grid = element('table');
+  grid.append(element('caption', title));
+  const head = grid.createTHead().insertRow();
+  for (const heading of headings) {
+    const th = element('th', heading);
+    th.scope = 'col';
+    head.append(th);
+  }
+  const body = grid.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    for (const cell of row) {
+      const td = tr.insertCell();
+      if (cell instanceof Node) td.append(cell);
+      else td.textContent = String(valueOrDash(cell));
+    }
+  }
+  container.append(grid);
+  target.append(container);
+}
+
+function selectOptions(select, choices) {
+  const original = select.value;
+  select.replaceChildren(...choices.map(([value, title]) => new Option(title, value)));
+  if (choices.some(([key]) => key === original)) select.value = original;
+}
+
+function renderRecord() {
+  const record = view.forecasts.find(f => f.id === selected);
+  $('record').hidden = !record;
+  if (!record) return;
+  $('forecast').value = record.id;
+  $('identity').textContent = [record.symbol, record.kind, record.venue, record.quoteCurrency, 'Registered ' + record.registeredAt].join(' · ');
+  table('horizons', 'Forecast outcomes', ['Horizon', 'End', 'State', 'Result', 'Brier', 'Observations'],
+    record.horizons.map(h => [h.horizon, h.endAt, label(h.state), h.outcome, h.brier, h.observations.length]), '');
+  const captures = record.horizons.flatMap(h => h.observations.map(obs => {
+    const event = record.history.find(e => e.type === 'observe' && e.observationId === obs.id && e.horizon === h.horizon);
+    const save = element('button', 'Download ' + obs.id.slice(0,12));
+    save.type = 'button';
+    save.addEventListener('click', () => { void action(() => {
+      download(ledger.events[event.seq - 1].command.capture, 'capture-' + obs.id + '.json');
+      return 'Retained capture downloaded.';
+    }); });
+    const files = element('div');
+    files.append(save);
+    if (obs.sourceArtifactSha256) {
+      const artifact = element('button', 'Download source (' + obs.sourceArtifactBytes + ' bytes)');
+      artifact.type = 'button';
+      artifact.addEventListener('click', () => { void action(() => {
+        const encoded = ledger.events[event.seq - 1].command.artifact;
+        download(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)), 'source-' + obs.sourceArtifactSha256 + '.bin');
+        return 'Original artifact downloaded.';
+      }); });
+      files.append(artifact, element('p', obs.sourceArtifactSha256));
+    }
+    return [h.horizon, obs.price, obs.sourceUrl, obs.capturedAt, obs.withdrawn ? 'Withdrawn' : obs.selected ? 'Selected' : 'Active', files];
+  }));
+  table('captures', 'Retained observations', ['Horizon', 'Price', 'Source', 'Captured', 'Status', 'Exact bytes'], captures, 'No observations retained.');
+  const choices = [];
+  for (const h of record.horizons) for (const obs of h.observations) {
+    if (!obs.withdrawn) choices.push([h.horizon + ':' + obs.id, [h.horizon, obs.price, obs.sourceUrl, obs.id.slice(0,12)].join(' · ')]);
+  }
+  selectOptions(field('decide', 'observation'), choices);
+  $('decide').querySelector('button').disabled = !choices.length;
+  selectOptions(field('observe', 'horizon'), record.horizons.map(h => [h.horizon, h.horizon + ' · ' + h.endAt]));
+  table('reviews', 'Filed reviews', ['Filed', 'Reviewer', 'Lesson', 'Follow-up', 'Status'],
+    record.reviews.map(r => [r.at, r.reviewer, r.lesson, r.followUp, r.stale ? 'Evidence changed' : 'Current']), 'No retrospective filed.');
+  table('history', 'Audit trail', ['Sequence', 'Time', 'Action', 'Horizon', 'Evidence digest', 'Reason'],
+    record.history.map(e => [e.seq, e.at, e.type, e.horizon, e.observationId ?? e.packetSha256, e.reason]), 'No recorded events.');
+}
+
+async function render() {
+  view = await report(ledger, cutoff || new Date().toISOString());
+  $('summary').textContent = view.forecasts.length + ' forecast' + (view.forecasts.length === 1 ? '' : 's') + ' as of ' + view.asOf + '.';
+  document.querySelectorAll('[data-current]').forEach(el => { el.hidden = Boolean(cutoff); });
+  const queue = view.forecasts.flatMap(f => f.horizons.map(h => ({ id: f.id, ...h })));
+  queue.sort((a, b) => Date.parse(a.endAt) - Date.parse(b.endAt) || a.id.localeCompare(b.id));
+  table('queue', 'Horizons in due-date order', ['Forecast', 'Horizon', 'End', 'State'], queue.map(h => {
+    const link = element('a', h.id);
+    link.href = '#record-heading';
+    link.addEventListener('click', () => { selected = h.id; renderRecord(); });
+    return [link, h.horizon, h.endAt, label(h.state)];
+  }), 'No forecasts are registered at this cutoff.');
+  const choices = view.forecasts.map(f => [f.id, f.id + ' · ' + f.symbol]);
+  selectOptions($('forecast'), choices);
+  if (!choices.some(([id]) => id === selected)) selected = choices[0]?.[0] ?? '';
+  renderRecord();
+  table('cohorts', 'Coverage by cohort', ['Kind', 'Horizon', 'Scored / total', 'States', 'Mean Brier'],
+    view.cohorts.map(c => [c.kind, c.horizon, c.scored + ' / ' + c.total,
+      Object.entries(c.states).map(([k,n]) => label(k) + ' ' + n).join(', '), c.meanBrier?.toFixed(4)]), 'No cohorts at this cutoff.');
+}
+
+async function action(fn) {
+  if (busy) return;
+  busy = true;
+  $('workspace').inert = true;
+  $('error').hidden = true;
+  try {
+    const message = await fn();
+    if (message) $('status').textContent = message;
+  } catch (error) {
+    $('error').textContent = error.message;
+    $('error').hidden = false;
+    $('error').focus();
+  } finally {
+    $('workspace').inert = false;
+    busy = false;
+  }
+}
+function submit(id, run) {
+  $(id).addEventListener('submit', event => {
+    event.preventDefault();
+    void action(run);
+  });
+}
+function click(id, run) { $(id).addEventListener('click', () => { void action(run); }); }
+
+async function recordCommand(command) {
+  if (cutoff) throw new Error('Show latest before recording an event.');
+  const next = await appendEvent(ledger, command);
+  await persist(next);
+  selected = command.id;
+  await render();
+}
+
+submit('register', async () => {
+  const source = parsePacket(await textFile(field('register', 'packet').files[0], MAX_JSON_INPUT_BYTES));
+  const receiptFile = field('register', 'receipt').files[0];
+  const bundle = source?.format === 'crypto-research-bundle.v1';
+  if (bundle && Object.keys(source).length !== 3) throw new Error('Unexpected packet bundle fields.');
+  if (bundle && receiptFile) throw new Error('The bundle includes a receipt. Clear the separate receipt field.');
+  const receipt = bundle ? source.receipt : parsePacket(await textFile(receiptFile, 65536));
+  await recordCommand({ type: 'register', id: field('register', 'id').value.trim(), packet: bundle ? source.packet : source, receipt });
+  $('register').reset();
+  return 'Forecast registered in local storage.';
+});
+submit('observe', async () => {
+  const capture = await textFile(field('observe', 'capture').files[0], 16384);
+  const command = { type: 'observe', id: selected, horizon: field('observe', 'horizon').value, capture };
+  const artifact = field('observe', 'artifact').files[0];
+  if (artifact) {
+    if (!artifact.size || artifact.size > 65536) throw new Error('Choose a nonempty source artifact up to 64 KiB.');
+    const bytes = new Uint8Array(await artifact.arrayBuffer());
+    command.artifact = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
+  }
+  await recordCommand(command);
+  field('observe', 'artifact').value = '';
+  field('observe', 'capture').value = '';
+  return 'Observation retained.';
+});
+click('worksheet', () => {
+  const f = view.forecasts.find(item => item.id === selected);
+  const h = f.horizons.find(item => item.horizon === field('observe', 'horizon').value);
+  download({ symbol: f.symbol, quoteCurrency: f.quoteCurrency, venue: f.venue, observedAt: h.endAt,
+    capturedAt: null, price: null, sourceUrl: null }, 'capture-' + h.horizon + '.json');
+  return 'Capture worksheet downloaded.';
+});
+submit('decide', async () => {
+  const [horizon, observationId] = field('decide', 'observation').value.split(':');
+  await recordCommand({ type: field('decide', 'action').value, id: selected, horizon, observationId,
+    reason: field('decide', 'reason').value.trim() });
+  field('decide', 'reason').value = '';
+  return 'Evidence decision recorded.';
+});
+submit('review', async () => {
+  await recordCommand({ type: 'review', id: selected, reviewer: field('review', 'reviewer').value.trim(),
+    lesson: field('review', 'lesson').value.trim(), followUp: field('review', 'followUp').value.trim() });
+  $('review').reset();
+  return 'Retrospective filed.';
+});
+$('forecast').addEventListener('change', () => { selected = $('forecast').value; renderRecord(); });
+submit('filter', async () => {
+  const raw = field('filter', 'cutoff').value.trim();
+  const ms = timestamp(raw);
+  if (ms === null || ms > Date.now()) throw new Error('Enter a past or current timestamp with an explicit offset.');
+  cutoff = new Date(ms).toISOString();
+  await render();
+  return 'Viewing historical records. Choose Show latest to resume recording.';
+});
+click('latest', async () => {
+  await refreshStored();
+  cutoff = '';
+  field('filter', 'cutoff').value = '';
+  await render();
+  return 'Viewing the latest local records.';
+});
+click('report', () => { download(view, 'forecast-report.json'); return 'As-of report downloaded.'; });
+click('backup', async () => {
+  await refreshStored();
+  await render();
+  download(JSON.stringify(ledger), 'forecast-register-backup.json');
+  return 'Full local register backup downloaded.';
+});
+submit('restore', async () => {
+  if (cutoff || ledger.events.length) throw new Error('Restore requires an empty register in the latest view.');
+  const next = parseLedger(await textFile(field('restore', 'bundle').files[0], 4 * 1024 * 1024));
+  await verifyLedger(next);
+  await persist(next);
+  await render();
+  $('restore').reset();
+  return 'Backup verified and restored.';
+});
+
+void action(async () => {
+  db = await openDatabase();
+  await refreshStored();
+  await render();
+  $('workspace').hidden = false;
+  return 'Local register ready.';
+});

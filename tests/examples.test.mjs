@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { checkSpecialist } from '../tools/check-specialist.mjs';
-import { parsePacket } from '../web/packet-parse.js';
+import { report as registerReport } from '../web/forecast-ledger.js';
+import { parseLedger, parsePacket } from '../web/packet-parse.js';
 import { safeSourceUrl, timestamp, validatePacket } from '../web/packet-validate.js';
 
 // Every runnable example is a checked input, so the examples cannot drift from
 // the contracts they illustrate. A new examples/*.json file must be given a
-// specialist lane or be listed as a schema-version-1 workbench packet here.
+// specialist lane, a workbench packet or a register backup contract here.
 const EXAMPLE_LANES = Object.freeze({
   'incomplete-quant.json': 'quant_portfolio',
   'freeze-receipt.json': 'freeze',
@@ -16,15 +17,24 @@ const EXAMPLE_LANES = Object.freeze({
   'conflict-ledger.json': 'conflict_ledger',
 });
 const WORKBENCH_PACKETS = Object.freeze(['demo-packet.json']);
+const FORECAST_REGISTERS = Object.freeze(['synthetic-register.json']);
 const examples = new URL('../examples/', import.meta.url);
 
 test('every JSON example is mapped to a lane or the workbench and passes its offline check', async () => {
   const files = (await readdir(examples)).filter(name => name.endsWith('.json')).sort();
-  assert.deepEqual(files, [...Object.keys(EXAMPLE_LANES), ...WORKBENCH_PACKETS].sort(), 'every examples/*.json file has exactly one contract');
+  assert.deepEqual(files, [...Object.keys(EXAMPLE_LANES), ...WORKBENCH_PACKETS, ...FORECAST_REGISTERS].sort(), 'every examples/*.json file has exactly one contract');
   for (const [name, lane] of Object.entries(EXAMPLE_LANES)) {
     const result = checkSpecialist(lane, parsePacket(await readFile(new URL(name, examples), 'utf8')));
     assert.equal(result.mechanical, 'PASS', name + ': ' + JSON.stringify(result.errors));
     assert.equal(result.delivery, 'UNVERIFIED', name);
+  }
+  for (const name of FORECAST_REGISTERS) {
+    const ledger = parseLedger(await readFile(new URL(name, examples), 'utf8'));
+    const asOf = await registerReport(ledger, '2026-08-20T21:02:00Z');
+    assert.equal(asOf.forecasts[0].horizons[0].outcome, 'Base');
+    const later = await registerReport(ledger, '2026-08-30T00:00:00Z');
+    assert.equal(later.forecasts[0].horizons[0].state, 'disputed');
+    assert.equal(later.forecasts[0].horizons[0].observations.length, 2);
   }
   for (const name of WORKBENCH_PACKETS) {
     const report = validatePacket(parsePacket(await readFile(new URL(name, examples), 'utf8')));
