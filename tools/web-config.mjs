@@ -11,7 +11,7 @@ export const HASHED_SOURCES = Object.freeze([
   'example.js',
   'app-utils.js', 'app-atlas.js', 'app-state.js', 'app-editor.js', 'app-render.js',
   'app-events.js', 'app-bootstrap.js',
-  'app.js', 'packet-outcomes.js', 'forecast-ledger.js', 'forecast-coverage.js', 'app-registry.js',
+  'app.js', 'packet-outcomes.js', 'forecast-ledger.js', 'forecast-targets.js', 'forecast-coverage.js', 'app-registry.js',
 ]);
 // Pages published under their own names, after hashed references are rewritten.
 export const STATIC_PAGES = Object.freeze(['index.html', '404.html', 'robots.txt', 'atlas.html', 'registry.html']);

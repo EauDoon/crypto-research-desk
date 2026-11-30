@@ -293,10 +293,11 @@ function renderFollowUps() {
 
 function clearCoverage() {
   coverage = null;
-  $('coverage-results').hidden = true;
+  $('coverage-results').hidden = $('shared-model').hidden = true;
+  $('shared-summary').textContent = '';
   $('coverage-verdict').hidden = true;
   $('coverage-summary').textContent = $('coverage-verdict').textContent = '';
-  for (const id of ['coverage-groups', 'coverage-group', 'coverage-cases']) $(id).replaceChildren();
+  for (const id of ['coverage-groups', 'coverage-group', 'coverage-cases', 'shared-targets']) $(id).replaceChildren();
 }
 
 async function requireFreshLedger() {
@@ -314,9 +315,36 @@ const comparisonText = {
   includes_uniform: 'Range includes uniform',
 };
 
+function showSharedTargets(group) {
+  const model = group.sharedTargets;
+  $('shared-model').hidden = false;
+  const range = (low, high) => low === high ? scoreText(low) + ' (fixed)' : scoreText(low) + ' to ' + scoreText(high);
+  const independent = 'Independent-case mean Brier is ' + range(group.lowerMeanBrier, group.upperMeanBrier) + '. ';
+  let summary;
+  if (model.status === 'no_eligible_cases') {
+    summary = 'No eligible cases at this cutoff.';
+  } else if (model.status === 'inconsistent_evidence') {
+    summary = independent + 'Shared-target mean withheld because accepted prices conflict.';
+  } else {
+    summary = independent + 'Shared-target mean Brier is ' + range(model.lowerMeanBrier, model.upperMeanBrier) + '. ' +
+      comparisonText[model.comparison] + '.';
+  }
+  $('shared-summary').textContent = summary;
+  const statuses = { free_price:'No accepted price', observed_price:'Anchored to accepted price',
+    inconsistent_evidence:'Conflicting accepted prices' };
+  table('shared-targets', 'Eligible targets for ' + group.kind + ' · ' + group.horizon,
+    ['Instrument / venue', 'Target end', 'Forecasts', 'Scored / missing', 'Price constraint', 'Accepted prices',
+      'Low / high witness price', 'Lowest mean Brier', 'Highest mean Brier'],
+    model.targets.map(t => [[t.symbol, t.quoteCurrency, t.venue].join(' · '), t.endAt, t.caseIds.join(', '),
+      t.scored + ' / ' + t.missing, statuses[t.status], t.observedPrices.join(', ') || '—',
+      [valueOrDash(t.lowerWitnessPrice), valueOrDash(t.upperWitnessPrice)].join(' / '),
+      scoreText(t.lowerMeanBrier), scoreText(t.upperMeanBrier)]), 'No eligible shared targets at this cutoff.');
+}
+
 function showCoverageCases() {
   const group = coverage?.groups[$('coverage-group').selectedIndex];
   if (!group) return;
+  showSharedTargets(group);
   const rows = coverage.cases.filter(c => c.kind === group.kind && c.horizon === group.horizon);
   table('coverage-cases', 'Cases for ' + group.kind + ' · ' + group.horizon,
     ['Forecast', 'Target end', 'Outcome state', 'Eligibility', 'Observed Brier', 'Lowest Brier', 'Highest Brier'],

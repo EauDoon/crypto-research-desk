@@ -1,0 +1,227 @@
+{
+  "format": "crypto-research-coverage.v1",
+  "asOf": "2026-08-20T22:00:00.000Z",
+  "head": "64d9a6a24195ac5c0c81b6a0822392640df7e8f6e3a63aca3ad1f4537635c992",
+  "eventCount": 2,
+  "groups": [
+    {
+      "kind": "synthetic",
+      "horizon": "12h",
+      "registered": 2,
+      "eligible": 2,
+      "scored": 0,
+      "missing": 2,
+      "excluded": {
+        "not_matured": 0,
+        "late_registration": 0,
+        "input_time_mismatch": 0
+      },
+      "observedMeanBrier": null,
+      "lowerMeanBrier": 0,
+      "upperMeanBrier": 2,
+      "uniformBrier": 0.6666666666666666,
+      "comparison": "includes_uniform"
+    },
+    {
+      "kind": "synthetic",
+      "horizon": "24h",
+      "registered": 2,
+      "eligible": 0,
+      "scored": 0,
+      "missing": 0,
+      "excluded": {
+        "not_matured": 2,
+        "late_registration": 0,
+        "input_time_mismatch": 0
+      },
+      "observedMeanBrier": null,
+      "lowerMeanBrier": null,
+      "upperMeanBrier": null,
+      "uniformBrier": 0.6666666666666666,
+      "comparison": "no_eligible_cases"
+    },
+    {
+      "kind": "synthetic",
+      "horizon": "3d",
+      "registered": 2,
+      "eligible": 0,
+      "scored": 0,
+      "missing": 0,
+      "excluded": {
+        "not_matured": 2,
+        "late_registration": 0,
+        "input_time_mismatch": 0
+      },
+      "observedMeanBrier": null,
+      "lowerMeanBrier": null,
+      "upperMeanBrier": null,
+      "uniformBrier": 0.6666666666666666,
+      "comparison": "no_eligible_cases"
+    },
+    {
+      "kind": "synthetic",
+      "horizon": "7d",
+      "registered": 2,
+      "eligible": 0,
+      "scored": 0,
+      "missing": 0,
+      "excluded": {
+        "not_matured": 2,
+        "late_registration": 0,
+        "input_time_mismatch": 0
+      },
+      "observedMeanBrier": null,
+      "lowerMeanBrier": null,
+      "upperMeanBrier": null,
+      "uniformBrier": 0.6666666666666666,
+      "comparison": "no_eligible_cases"
+    }
+  ],
+  "cases": [
+    {
+      "id": "demo-bear",
+      "kind": "synthetic",
+      "horizon": "12h",
+      "endAt": "2026-08-20T21:00:00.000Z",
+      "state": "observation_unavailable",
+      "eligibility": "eligible",
+      "packetSha256": "76445714b750c907b0bb07da5935e7bf4f281ae7c187c8edb864e2bb9197ed2f",
+      "probabilities": [
+        1,
+        0,
+        0
+      ],
+      "observedOutcome": null,
+      "observedBrier": null,
+      "lowerBrier": 0,
+      "upperBrier": 2
+    },
+    {
+      "id": "demo-bear",
+      "kind": "synthetic",
+      "horizon": "24h",
+      "endAt": "2026-08-21T09:00:00.000Z",
+      "state": "not_matured",
+      "eligibility": "not_matured",
+      "packetSha256": "76445714b750c907b0bb07da5935e7bf4f281ae7c187c8edb864e2bb9197ed2f",
+      "probabilities": [
+        0.3,
+        0.45,
+        0.25
+      ],
+      "observedOutcome": null,
+      "observedBrier": null,
+      "lowerBrier": null,
+      "upperBrier": null
+    },
+    {
+      "id": "demo-bear",
+      "kind": "synthetic",
+      "horizon": "3d",
+      "endAt": "2026-08-23T09:00:00.000Z",
+      "state": "not_matured",
+      "eligibility": "not_matured",
+      "packetSha256": "76445714b750c907b0bb07da5935e7bf4f281ae7c187c8edb864e2bb9197ed2f",
+      "probabilities": [
+        0.3,
+        0.4,
+        0.3
+      ],
+      "observedOutcome": null,
+      "observedBrier": null,
+      "lowerBrier": null,
+      "upperBrier": null
+    },
+    {
+      "id": "demo-bear",
+      "kind": "synthetic",
+      "horizon": "7d",
+      "endAt": "2026-08-27T09:00:00.000Z",
+      "state": "not_matured",
+      "eligibility": "not_matured",
+      "packetSha256": "76445714b750c907b0bb07da5935e7bf4f281ae7c187c8edb864e2bb9197ed2f",
+      "probabilities": [
+        0.35,
+        0.35,
+        0.3
+      ],
+      "observedOutcome": null,
+      "observedBrier": null,
+      "lowerBrier": null,
+      "upperBrier": null
+    },
+    {
+      "id": "demo-bull",
+      "kind": "synthetic",
+      "horizon": "12h",
+      "endAt": "2026-08-20T21:00:00.000Z",
+      "state": "observation_unavailable",
+      "eligibility": "eligible",
+      "packetSha256": "fec4d01bc7bfd4f6cf80aeadcf9e0f51434f46b13a9fcff6bea07af396053587",
+      "probabilities": [
+        0,
+        0,
+        1
+      ],
+      "observedOutcome": null,
+      "observedBrier": null,
+      "lowerBrier": 0,
+      "upperBrier": 2
+    },
+    {
+      "id": "demo-bull",
+      "kind": "synthetic",
+      "horizon": "24h",
+      "endAt": "2026-08-21T09:00:00.000Z",
+      "state": "not_matured",
+      "eligibility": "not_matured",
+      "packetSha256": "fec4d01bc7bfd4f6cf80aeadcf9e0f51434f46b13a9fcff6bea07af396053587",
+      "probabilities": [
+        0.3,
+        0.45,
+        0.25
+      ],
+      "observedOutcome": null,
+      "observedBrier": null,
+      "lowerBrier": null,
+      "upperBrier": null
+    },
+    {
+      "id": "demo-bull",
+      "kind": "synthetic",
+      "horizon": "3d",
+      "endAt": "2026-08-23T09:00:00.000Z",
+      "state": "not_matured",
+      "eligibility": "not_matured",
+      "packetSha256": "fec4d01bc7bfd4f6cf80aeadcf9e0f51434f46b13a9fcff6bea07af396053587",
+      "probabilities": [
+        0.3,
+        0.4,
+        0.3
+      ],
+      "observedOutcome": null,
+      "observedBrier": null,
+      "lowerBrier": null,
+      "upperBrier": null
+    },
+    {
+      "id": "demo-bull",
+      "kind": "synthetic",
+      "horizon": "7d",
+      "endAt": "2026-08-27T09:00:00.000Z",
+      "state": "not_matured",
+      "eligibility": "not_matured",
+      "packetSha256": "fec4d01bc7bfd4f6cf80aeadcf9e0f51434f46b13a9fcff6bea07af396053587",
+      "probabilities": [
+        0.35,
+        0.35,
+        0.3
+      ],
+      "observedOutcome": null,
+      "observedBrier": null,
+      "lowerBrier": null,
+      "upperBrier": null
+    }
+  ],
+  "limitation": "Original registrations only, grouped by packet kind and horizon. Unresolved eligible cases can take any of the three registered outcomes, including a zero-probability forecast outcome. The range is a conservative per-case envelope. Extremes need not occur together for shared targets. It is not a confidence interval or a measure of forecasting skill. Local event hashes do not authenticate evidence, identity or time."
+}
