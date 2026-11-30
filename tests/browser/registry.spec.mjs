@@ -194,9 +194,11 @@ test('assign a case, close it with local evidence, revisit a withdrawal and repl
 
   await page.clock.setFixedTime(new Date('2026-08-30T00:00:00Z'));
   await page.getByRole('button', { name: 'Show latest' }).click();
+  await expect(page.getByRole('status')).toHaveText('Viewing the latest local records.');
   await page.getByLabel('Filter follow-ups').selectOption('overdue');
   await expect(queue.locator('tbody tr')).toHaveCount(1);
   await expect(queue).toContainText('Overdue');
+  await selectTask(page, 'case-a');
   await page.getByLabel('Follow-up action').selectOption('close');
   await page.getByLabel('Closure evidence').selectOption({ index: 1 });
   await page.getByLabel('Action note').fill('Confirm the retained venue observation.');
@@ -235,6 +237,7 @@ test('assign a case, close it with local evidence, revisit a withdrawal and repl
   await expect(page.locator('#follow-log')).not.toContainText('Recheck after withdrawal.');
   expect(JSON.parse(await download(page, 'Download filed score snapshot'))).toEqual(snapshot);
   await page.getByRole('button', { name: 'Show latest' }).click();
+  await expect(page.getByRole('status')).toHaveText('Viewing the latest local records.');
   await page.getByLabel('Filter follow-ups').selectOption('open');
   await selectTask(page, 'case-b');
   await page.getByLabel('Follow-up action').selectOption('close');
