@@ -117,9 +117,75 @@ function selectOptions(select, choices) {
   if (choices.some(([key]) => key === original)) select.value = original;
 }
 
+function configureRegistration() {
+  const select = field('register', 'predecessor');
+  const revising = Boolean(select.value);
+  $('revision-reason').hidden = !revising;
+  field('register', 'reason').required = revising;
+  const button = $('register').querySelector('button');
+  button.textContent = revising ? 'Register revision' : 'Register forecast';
+  button.disabled = Boolean(select.selectedOptions[0]?.disabled);
+}
+
+function listPredecessors() {
+  const select = field('register', 'predecessor');
+  const before = select.value;
+  const tips = view.forecasts.filter(f => f.successorId === null);
+  selectOptions(select, [['', 'Independent forecast'], ...tips.map(f => [f.id, 'Revise ' + f.id + ' · ' + f.symbol])]);
+  // Keep an in-progress revision from silently becoming a new root on refresh.
+  if (!cutoff && before && !tips.some(f => f.id === before)) {
+    const unavailable = new Option(before + ' · already superseded; choose a current predecessor', before);
+    unavailable.disabled = true;
+    select.add(unavailable);
+    select.value = before;
+  }
+  configureRegistration();
+}
+
+function showRevisionPair(edge) {
+  const open = id => {
+    const button = element('button', 'Open ' + id);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      selected = id;
+      renderRecord();
+      $('forecast').focus();
+    });
+    return button;
+  };
+  $('revision-pair').replaceChildren(element('h4', edge.predecessorId + ' → ' + edge.successorId),
+    open(edge.predecessorId), open(edge.successorId));
+  table('revision-horizons', 'Horizon comparison', ['Predecessor target', 'Successor target', 'Comparison', 'Predecessor state', 'Successor state', 'Probability change (pp)', 'Brier change'],
+    edge.horizons.map(h => [[h.predecessorHorizon, h.predecessorEndAt].filter(Boolean).join(' · '),
+      [h.successorHorizon, h.successorEndAt].join(' · '), label(h.state), label(h.predecessorState), label(h.successorState),
+      h.probabilityDeltaPoints?.map(delta => Number(delta.toFixed(6))).join(' / '), h.brierDelta?.toFixed(6)]), '');
+}
+
+function renderRevisions(record) {
+  const chain = record ? view.revisions.filter(edge => edge.rootId === record.rootId) : [];
+  $('revision-view').hidden = !chain.length;
+  if (!chain.length) {
+    $('revision-chain').replaceChildren();
+    $('revision-pair').replaceChildren();
+    $('revision-horizons').replaceChildren();
+    $('family').textContent = '';
+    return;
+  }
+  $('family').textContent = 'Original forecast ' + record.rootId + '. Selected record ' + record.id + '.';
+  table('revision-chain', 'Registered revisions', ['Predecessor', 'Successor', 'Registered', 'Reason', 'Comparison'],
+    chain.map(edge => {
+      const compare = element('button', 'Compare ' + edge.predecessorId + ' → ' + edge.successorId);
+      compare.type = 'button';
+      compare.addEventListener('click', () => showRevisionPair(edge));
+      return [edge.predecessorId, edge.successorId, edge.registeredAt, edge.reason, compare];
+    }), '');
+  showRevisionPair(chain.find(edge => edge.successorId === record.id) ?? chain[0]);
+}
+
 function renderRecord() {
   const record = view.forecasts.find(f => f.id === selected);
   $('record').hidden = !record;
+  renderRevisions(record);
   if (!record) return;
   $('forecast').value = record.id;
   $('identity').textContent = [record.symbol, record.kind, record.venue, record.quoteCurrency, 'Registered ' + record.registeredAt].join(' · ');
@@ -235,7 +301,8 @@ async function render() {
   if (!choices.some(([id]) => id === selected)) selected = choices[0]?.[0] ?? '';
   renderRecord();
   renderFollowUps();
-  table('cohorts', 'Coverage by cohort', ['Kind', 'Horizon', 'Scored / total', 'States', 'Mean Brier'],
+  listPredecessors();
+  table('cohorts', 'Coverage of original registrations by cohort', ['Kind', 'Horizon', 'Scored / total', 'States', 'Mean Brier'],
     view.cohorts.map(c => [c.kind, c.horizon, c.scored + ' / ' + c.total,
       Object.entries(c.states).map(([k,n]) => label(k) + ' ' + n).join(', '), c.meanBrier?.toFixed(4)]), 'No cohorts at this cutoff.');
 }
@@ -273,6 +340,7 @@ async function recordCommand(command) {
   await render();
 }
 
+field('register', 'predecessor').addEventListener('change', configureRegistration);
 submit('register', async () => {
   const source = parsePacket(await textFile(field('register', 'packet').files[0], MAX_JSON_INPUT_BYTES));
   const receiptFile = field('register', 'receipt').files[0];
@@ -280,9 +348,15 @@ submit('register', async () => {
   if (bundle && Object.keys(source).length !== 3) throw new Error('Unexpected packet bundle fields.');
   if (bundle && receiptFile) throw new Error('The bundle includes a receipt. Clear the separate receipt field.');
   const receipt = bundle ? source.receipt : parsePacket(await textFile(receiptFile, 65536));
-  await recordCommand({ type: 'register', id: field('register', 'id').value.trim(), packet: bundle ? source.packet : source, receipt });
+  const predecessorId = field('register', 'predecessor').value;
+  const command = { type: predecessorId ? 'supersede' : 'register', id: field('register', 'id').value.trim(),
+    packet: bundle ? source.packet : source, receipt };
+  if (predecessorId) Object.assign(command, { predecessorId, reason: field('register', 'reason').value.trim() });
+  await recordCommand(command);
   $('register').reset();
-  return 'Forecast registered in local storage.';
+  field('register', 'predecessor').value = '';
+  listPredecessors();
+  return predecessorId ? 'Revision registered in local storage.' : 'Forecast registered in local storage.';
 });
 submit('observe', async () => {
   const capture = await textFile(field('observe', 'capture').files[0], 16384);
