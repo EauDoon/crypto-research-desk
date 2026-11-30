@@ -73,6 +73,36 @@ node tools/forecast-register.mjs work/study.sqlite follow-ups 2026-08-20T21:02:0
 
 **Round-two acceptance.** Replaying the shipped synthetic register reproduced the earlier Base outcome, later dispute, resolution and original review after backup and restart. Version 2.0 retained the follow-up as prose. It also labeled a changed retrospective scorecard as “Evidence changed” when a horizon could simply have matured. The updated browser reports scorecard changes and shows task state and closure evidence independently. Tests exercise duplicate review text, cross-case and inactive evidence, impossible rehashed histories, exact due-time boundaries, reopening after withdrawal and read-only historical queues. All actions stay in the local event store. User identities and independent completion of procedures remain self-reported.
 
+## Supersede a registered forecast
+
+Use a successor when the same research case needs an updated checked forecast. Select the current chain tip in the registration form, supply a new case ID, a checked packet and receipt (or bundle), and explain the revision. The original case still holds its own evidence, scores, reviews and open tasks. The successor starts with empty evidence and review records. Open the case lineage to inspect each version or download its comparison at the selected cutoff.
+
+A successor must use the same symbol, venue, quote currency and packet kind. Its reference cutoff can stay the same or move forward. Its local custody must come after the predecessor's custody and its receipt must be dated at or after the predecessor entered custody. At least one successor horizon must still be open. A chain tip accepts one successor, including when two writers compete. A later update supersedes the newest tip. These dates and reasons remain local research declarations.
+
+```sh
+node tools/forecast-register.mjs work/study.sqlite supersede ORIGINAL_ID NEW_ID revised-packet.json revised-receipt.json "Document what changed."
+node tools/forecast-register.mjs work/study.sqlite revisions
+```
+
+### Replay the synthetic comparison
+
+The example generator writes a fictional historical archive. Its clock values belong to that fixture. Normal registration commands date events with the local clock.
+
+```sh
+mkdir -p work
+node examples/synthetic-revisions.mjs > work/synthetic-revisions.json
+node tools/forecast-register.mjs work/revisions.sqlite restore work/synthetic-revisions.json
+node tools/forecast-register.mjs work/revisions.sqlite revisions 2026-08-20T21:59:59Z
+node tools/forecast-register.mjs work/revisions.sqlite revisions 2026-08-21T10:00:00Z
+node tools/forecast-register.mjs work/revisions.sqlite revisions 2026-08-21T11:00:00Z
+```
+
+At the first cutoff only the original forecast is in custody. Its follow-up remains attached to the original review. At the second cutoff only the original 24-hour horizon has received its capture. At the last cutoff a separate observation has entered custody for the successor's 12-hour horizon. Both target the same instant, 09:00 UTC on August 21, use the same ranges and resolve against a supplied price of 100. Their Bear, Base and Bull probability changes are −5, +5 and 0 percentage points. Successor Brier minus predecessor Brier is approximately −0.08 for that single synthetic outcome.
+
+Comparisons first match **absolute horizon end times**, including different horizon labels. Matching event ranges permit prospective probability differences only when both registrations were timely and their known dated inputs were available by the receipts. A numeric Brier difference additionally requires both cases to score independently at the same observed price. A missing or disputed observation, different price, different bins or different target withholds the affected comparison. For a target mismatch the table displays the two equal-label end times so the difference is visible. Raw per-case evidence and scores remain available in their own record. The cohort denominator counts original registrations once. Related revisions appear separately. These descriptive comparisons do not establish forecasting skill.
+
+**Migration from 2.0 or 2.1.** Opening an older archive preserves the event head, original scores and tasks. New registrations enforce the receipt cutoff even inside the packet editor's five-minute clock tolerance. Earlier software could register a 09:13 receipt containing a review dated 09:15. Existing archives with that discrepancy remain readable, and their matched comparisons show `input_time_mismatch` with no comparative delta. Archives containing a supersession event require 2.2 or later. Original-only workspaces with no supersession retain the existing event format.
+
 ## Acceptance ledger
 
 In 1.12 the operator collected individual packet, receipt and worksheet files and ran a one-shot score. The register adds the following workflow. Existing validation and scoring formulas are reused.
