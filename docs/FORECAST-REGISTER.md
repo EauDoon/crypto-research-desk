@@ -103,6 +103,33 @@ Comparisons first match **absolute horizon end times**, including different hori
 
 **Migration from 2.0 or 2.1.** Opening an older archive preserves the event head, original scores and tasks. New registrations enforce the receipt cutoff even inside the packet editor's five-minute clock tolerance. Earlier software could register a 09:13 receipt containing a review dated 09:15. Existing archives with that discrepancy remain readable, and their matched comparisons show `input_time_mismatch` with no comparative delta. Archives containing a supersession event require 2.2 or later. Original-only workspaces with no supersession retain the existing event format.
 
+## Could the missing outcomes change the result?
+
+The 2.2 cohort table averages the Brier scores of cases with an available outcome. Before interpreting that mean, assess which original forecasts had a mature horizon and how their unresolved outcomes could change the arithmetic. Open **Missing-outcome audit**, choose the desired register cutoff and run the audit. Inspect any cohort to see its individual contributions and exclusions.
+
+The audit groups original registrations by packet kind and horizon. Each mature original with timely custody and inputs dated by the receipt enters the denominator once. Successors remain in the separate revision comparison. Immature horizons, late registrations and legacy input-time discrepancies are counted separately. Scored cases contribute the same known Brier loss to both endpoints. For a disputed or unavailable case, evaluate each of its three registered categories as the possible outcome, including any category assigned zero probability. Add the lowest loss from each eligible case for the lower mean and the highest for the upper mean, then divide by the eligible count.
+
+Brier loss is the sum of squared errors across the three category probabilities. The equal-probability forecast has loss 2/3 for every outcome. A lower score is better for that observed case. The audit compares the unrounded range to this fixed reference. When there are no eligible cases, the means are null. The exact-equality label requires both endpoints to equal 2/3. A range with only one endpoint at the benchmark includes it. The observed-only mean is null if no case scored.
+
+Per-case extrema form a conservative envelope. If cases share an underlying target, their extreme outcomes might not all occur together. The range describes missingness in the registered cases. It is not a confidence interval, a general calibration estimate or a claim of forecasting skill.
+
+### Reproduce a reversal and verify its audit
+
+```sh
+mkdir -p work
+node examples/synthetic-coverage.mjs > work/synthetic-coverage.json
+node tools/forecast-register.mjs work/coverage.sqlite restore work/synthetic-coverage.json
+node tools/forecast-register.mjs work/coverage.sqlite coverage 2026-08-20T22:00:00Z > work/early-coverage.json
+node tools/forecast-register.mjs work/coverage.sqlite coverage 2026-08-20T23:00:00Z
+node tools/forecast-register.mjs work/coverage.sqlite verify-coverage work/early-coverage.json
+```
+
+At 22:00 UTC both synthetic 12-hour forecasts have matured. Each assigned 100% to Bear. Case A records Bear and scores zero, while case B's capture has yet to enter custody. The conditional mean is zero. The two-case mean can range from zero to one, crossing the uniform reference. At 23:00 the register receives B's Bull observation, whose Brier loss is two. The two-case mean becomes one. B's earlier capture timestamp never inserts that observation into the 22:00 report.
+
+Export the audit from the browser or CLI to retain its exact event count, event-chain head, cutoff, cases and summary. Verification replays the complete register history through that cutoff and compares every field. A later event beyond the cutoff leaves verification intact. A changed history at or before the cutoff (including another event with the exact same timestamp) or an edited score invalidates the result. The audit file is a derived report and cannot restore the workspace. Keep the register backup for recovery. Local hashes establish consistency with the supplied register; its authorship and timestamps remain self-reported.
+
+**Round-four acceptance.** The test suite exercises the reversal above and independently enumerates nine complete assignments for an asymmetric cohort with one missing and one disputed case. Additional cases check exact ties, zero eligible cases, late entries, legacy input dates, original-only lineage, restart and recovery, falsified arithmetic and mismatched history. The new report is additive. Version 2.3 keeps the 2.2 event format and reads existing databases and backups without migration.
+
 ## Acceptance ledger
 
 In 1.12 the operator collected individual packet, receipt and worksheet files and ran a one-shot score. The register adds the following workflow. Existing validation and scoring formulas are reused.
