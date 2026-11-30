@@ -39,13 +39,22 @@ export class InputError extends Error {}
 // At most limit + 1 bytes are read, so an oversized file is refused without
 // loading it whole.
 export async function readJsonFile(path, limit) {
+  const text = await readTextFile(path, limit);
+  try { return parsePacket(text.replace(/^\uFEFF/, '')); } catch (error) { throw new InputError(error.message); }
+}
+
+export async function readTextFile(path, limit) {
+  const bytes = await readBoundedFile(path, limit);
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { throw new InputError('The file is not valid UTF-8.'); }
+}
+
+export async function readBoundedFile(path, limit) {
   let file;
   // Nonblocking open lets the descriptor check reject a FIFO without a writer.
   try { file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK || 0)); } catch {
     const kind = await stat(path).catch(() => null);
     throw new InputError(kind && !kind.isFile() ? 'The path is not a regular file.' : 'The file cannot be opened.');
   }
-  let text;
   try {
     if (!(await file.stat()).isFile()) throw new InputError('The path is not a regular file.');
     const bytes = Buffer.alloc(limit + 1);
@@ -54,9 +63,8 @@ export async function readJsonFile(path, limit) {
       while (length < bytes.length && (count = (await file.read(bytes, length, bytes.length - length, null)).bytesRead)) length += count;
     } catch { throw new InputError('The file cannot be read.'); }
     if (length > limit) throw new InputError('The file is larger than ' + limit / 1024 + ' KiB.');
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length)); } catch { throw new InputError('The file is not valid UTF-8.'); }
+    return bytes.subarray(0, length);
   } finally { await file.close(); }
-  try { return parsePacket(text); } catch (error) { throw new InputError(error.message); }
 }
 
 // Streams a file through SHA-256, so retained captures of any size can be hashed.

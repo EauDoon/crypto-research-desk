@@ -1,0 +1,89 @@
+import { DatabaseSync } from 'node:sqlite';
+import { existsSync } from 'node:fs';
+import { assertSupportedNode, readJsonFile, readTextFile, readBoundedFile } from './runtime.mjs';
+import { MAX_JSON_INPUT_BYTES } from '../web/packet-constants.js';
+import { parseLedger } from '../web/packet-parse.js';
+import { appendEvent, emptyLedger, verifyLedger, report, MAX_LEDGER_BYTES } from '../web/forecast-ledger.js';
+
+const usage = `node tools/forecast-register.mjs DATABASE COMMAND [arguments]
+  init
+  register ID PACKET.json RECEIPT.json
+  observe ID HORIZON CAPTURE.json [SOURCE_ARTIFACT]
+  adjudicate ID HORIZON OBSERVATION_SHA256 REASON
+  withdraw ID HORIZON OBSERVATION_SHA256 REASON
+  review ID REVIEWER LESSON FOLLOW_UP
+  report [AS_OF]
+  verify
+  backup
+  restore BACKUP.json
+
+Output is JSON. A restore requires a new or empty workspace. Capture URLs remain local metadata.`;
+const arity = {init:[0],register:[3],observe:[3,4],adjudicate:[4],withdraw:[4],review:[4],
+  report:[0,1],verify:[0],backup:[0],restore:[1]};
+
+async function commandFor(type,[id,...args]) {
+  if (type === 'register') {
+    const [packet,receipt] = await Promise.all([readJsonFile(args[0],MAX_JSON_INPUT_BYTES),readJsonFile(args[1],65536)]);
+    return {type,id,packet,receipt};
+  }
+  if (type === 'observe') {
+    const observation = {type,id,horizon:args[0],capture:await readTextFile(args[1],16384)};
+    if (args[2]) observation.artifact = (await readBoundedFile(args[2],65536)).toString('base64');
+    return observation;
+  }
+  if (type === 'review') return {type,id,reviewer:args[0],lesson:args[1],followUp:args[2]};
+  return {type,id,horizon:args[0],observationId:args[1],reason:args[2]};
+}
+
+async function run(path,type,args) {
+  if (!path || path === ':memory:' || !Object.hasOwn(arity,type) || !arity[type].includes(args.length)) throw new Error(usage);
+  const create = type === 'init' || type === 'restore';
+  const readOnly = ['report','verify','backup'].includes(type);
+  if (!create && !existsSync(path)) throw new Error('Workspace does not exist. Use init first.');
+  let imported, command;
+  if (type === 'restore') {
+    imported = parseLedger(await readTextFile(args[0],MAX_LEDGER_BYTES + 1));
+    await verifyLedger(imported);
+  } else if (!create && !readOnly) command = await commandFor(type,args);
+
+  const db = new DatabaseSync(path,{readOnly,timeout:10000});
+  try {
+    db.exec('PRAGMA trusted_schema=OFF');
+    db.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE');
+    const table = db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='forecast_register_v2'").get();
+    if (!table) {
+      if (!create || db.prepare('SELECT name FROM sqlite_schema LIMIT 1').get()) throw new Error('Expected an empty forecast register database.');
+      db.exec('CREATE TABLE forecast_register_v2 (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL) STRICT');
+      db.prepare('INSERT INTO forecast_register_v2 VALUES(1,?)').run(JSON.stringify(emptyLedger()));
+    }
+    const ledger = parseLedger(db.prepare('SELECT body FROM forecast_register_v2 WHERE id=1').get().body);
+    let result;
+    if (type === 'report') result = await report(ledger,args[0]);
+    else if (type === 'backup' || type === 'verify' || type === 'init') {
+      await verifyLedger(ledger);
+      result = type === 'backup' ? ledger : {verified:true,events:ledger.events.length,head:ledger.head};
+    } else {
+      if (type === 'restore') {
+        await verifyLedger(ledger);
+        if (ledger.events.length) throw new Error('Restore requires an empty workspace.');
+      }
+      const next = imported ?? await appendEvent(ledger,command);
+      db.prepare('UPDATE forecast_register_v2 SET body=? WHERE id=1').run(JSON.stringify(next));
+      result = {events:next.events.length,head:next.head};
+    }
+    db.exec('COMMIT');
+    return result;
+  } finally { db.close(); } // SQLite rolls back incomplete transactions on close or process exit.
+}
+try {
+  assertSupportedNode();
+  const [path,type,...args] = process.argv.slice(2);
+  if (path === '--help' && !type) console.log(usage);
+  else {
+    const json = JSON.stringify(await run(path,type,args));
+    process.stdout.write(type === 'backup' ? json : json + '\n');
+  }
+} catch (error) {
+  console.error('Forecast register: ' + error.message);
+  process.exitCode = 2;
+}
