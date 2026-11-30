@@ -6,6 +6,11 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-30
+
+- Reviews now create trackable follow-ups in the offline register. Assign an owner and deadline, record evidence-backed or procedural closure, reopen with a reason, and replay the queue at earlier cutoffs in both the browser and CLI. A later withdrawal flags its affected closure for review.
+- Original review sequences identify follow-ups in 2.0 workspaces without rewriting old events. The browser now describes retrospective scorecard changes accurately when a horizon matures without a new observation.
+
 ## [2.0.0] - 2026-11-30
 
 - The offline forecast register adds pre-outcome custody, retained observation and source bytes, conflict adjudication, retrospective snapshots, cohort coverage and point-in-time reports. The browser and SQLite CLI can exchange verified backups. See the [workflow and migration notes](docs/FORECAST-REGISTER.md).

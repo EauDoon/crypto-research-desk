@@ -30,6 +30,30 @@
         <p id="summary"></p>
         <div id="queue"></div>
       </section>
+      <section aria-labelledby="follow-heading">
+        <div class="section-bar"><h2 id="follow-heading">Retrospective follow-ups</h2>
+          <label>Filter follow-ups<select id="follow-filter">
+            <option value="all">All follow-ups</option><option value="open">Open</option><option value="assigned">Assigned</option>
+            <option value="overdue">Overdue</option><option value="needsReview">Closure needs review</option><option value="closed">Closed</option>
+          </select></label>
+        </div>
+        <div id="follow-queue"></div>
+        <div id="follow-detail" hidden>
+          <h3 id="follow-title" tabindex="-1"></h3>
+          <p id="follow-context"></p>
+          <button id="follow-snapshot" type="button">Download filed score snapshot</button>
+          <div id="follow-log"></div>
+          <form id="follow-form" data-current>
+            <label>Follow-up action<select name="action"></select></label>
+            <label>Operator alias<input name="actor" required maxlength="100"></label>
+            <label id="owner-label">Assigned owner<input name="owner" maxlength="100"></label>
+            <label id="due-label">Due at (timestamp with offset)<input name="dueAt" placeholder="YYYY-MM-DDThh:mm:ssZ"></label>
+            <label id="link-label">Closure evidence<select name="source"></select></label>
+            <label>Action note<textarea name="note" required maxlength="2000"></textarea></label>
+            <button>Save follow-up action</button>
+          </form>
+        </div>
+      </section>
       <section aria-labelledby="register-heading" data-current>
         <h2 id="register-heading">Register a forecast</h2>
         <p>In the workbench, choose <strong>Export packet bundle</strong>, or export the packet and its check receipt separately. Registration records the current local time.</p>

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
+import { emptyLedger, appendEvent } from '../../web/forecast-ledger.js';
 import { examplePacket } from '../../web/example.js';
 import { validationReceipt } from '../../web/packet-receipts.js';
 
@@ -81,7 +82,7 @@ test('register a workbench bundle, retain and challenge observations, replay a r
   await register.getByRole('combobox', { name: 'Decision', exact: true }).selectOption('withdraw');
   await register.getByLabel('Decision reason').fill('Withdraw original observation after review.');
   await register.getByRole('button', { name: 'Record decision' }).click();
-  await expect(register.locator('#reviews')).toContainText('Evidence changed');
+  await expect(register.locator('#reviews')).toContainText('Scorecard changed');
   await register.getByLabel(/View as of/).fill(observed);
   await register.getByRole('button', { name: 'Apply cutoff' }).click();
   await expect(register.locator('#horizons')).toContainText('Base');
@@ -104,7 +105,7 @@ test('register a workbench bundle, retain and challenge observations, replay a r
     await restored.getByRole('button', { name: 'Restore backup' }).click();
     await expect(restored.getByRole('status')).toHaveText('Backup verified and restored.');
     await restored.reload();
-    await expect(restored.locator('#reviews')).toContainText('Evidence changed');
+    await expect(restored.locator('#reviews')).toContainText('Scorecard changed');
     expect(await download(restored, 'Export full backup')).toEqual(backup);
     await restored.setViewportSize({ width: 320, height: 700 });
     expect(await restored.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -133,4 +134,126 @@ test('a stale tab cannot replace a concurrent registration with its own', async 
     await expect(stale.locator('#queue tbody tr')).toHaveCount(4);
     await expect(stale.locator('#forecast option')).toHaveText('first · DEMO');
   } finally { await stale.close(); }
+});
+
+async function followUpFixture() {
+  let ledger = emptyLedger();
+  for (const id of ['case-a', 'case-b']) {
+    const packet = examplePacket();
+    packet.preparedBy = id;
+    const receipt = await validationReceipt(packet, Date.parse(freeze));
+    ledger = await appendEvent(ledger, { type: 'register', id, packet, receipt }, Date.parse(freeze));
+  }
+  const packet = examplePacket();
+  const capture = JSON.stringify({ symbol: packet.asset.symbol, venue: packet.asset.venue,
+    quoteCurrency: packet.asset.quoteCurrency, observedAt: packet.horizons[0].endAt,
+    capturedAt: observed, price: 94, sourceUrl: 'https://example.com/fictional-capture' });
+  ledger = await appendEvent(ledger, { type: 'observe', id: 'case-a', horizon: '12h', capture }, Date.parse(observed));
+  for (const id of ['case-a', 'case-b']) {
+    ledger = await appendEvent(ledger, { type: 'review', id, reviewer: 'Reader',
+      lesson: 'Check completeness', followUp: 'Resolve coverage for ' + id }, Date.parse(final));
+  }
+  return ledger;
+}
+
+test('assign a case, close it with local evidence, revisit a withdrawal and replay earlier follow-up states', async ({ page, context }) => {
+  test.setTimeout(90000);
+  await openRegister(page, final);
+  const fixture = await followUpFixture();
+  await page.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('older-backup.json', JSON.stringify(fixture)));
+  await page.getByRole('button', { name: 'Restore backup' }).click();
+  const queue = page.locator('#follow-queue');
+  await expect(queue.locator('tbody tr')).toHaveCount(2);
+  const selectTask = (tab, caseId) => tab.locator('#follow-queue').getByRole('button', { name: new RegExp(caseId) }).click();
+  const save = tab => tab.getByRole('button', { name: 'Save follow-up action' }).click();
+  await selectTask(page, 'case-a');
+  const snapshot = JSON.parse(await download(page, 'Download filed score snapshot'));
+  expect(snapshot.snapshot.find(h => h.horizon === '12h')).toMatchObject({ state: 'scored', outcome: 'Base' });
+  expect(snapshot.snapshotSha256).toMatch(/^[a-f0-9]{64}$/);
+
+  const stale = await context.newPage();
+  try {
+    await openRegister(stale, final);
+    await selectTask(stale, 'case-a');
+    await page.getByLabel('Operator alias').fill('Reader');
+    await page.getByLabel('Assigned owner').fill('Researcher');
+    await page.getByLabel(/Due at \(timestamp/).fill('2026-08-29T00:00:00Z');
+    await page.getByLabel('Action note').fill('Review capture completeness.');
+    await save(page);
+    await expect(queue).toContainText('Researcher');
+
+    await stale.getByLabel('Follow-up action').selectOption('close');
+    await stale.getByLabel('Operator alias').fill('Second reader');
+    await stale.getByLabel('Action note').fill('Stale close attempt.');
+    await save(stale);
+    await expect(stale.getByRole('alert')).toContainText('Another tab saved changes');
+    await stale.getByRole('button', { name: 'Show latest' }).click();
+    await expect(stale.locator('#follow-log')).toContainText('Review capture completeness.');
+    await expect(stale.locator('#follow-log')).not.toContainText('Stale close attempt.');
+  } finally { await stale.close(); }
+
+  await page.clock.setFixedTime(new Date('2026-08-30T00:00:00Z'));
+  await page.getByRole('button', { name: 'Show latest' }).click();
+  await expect(page.getByRole('status')).toHaveText('Viewing the latest local records.');
+  await page.getByLabel('Filter follow-ups').selectOption('overdue');
+  await expect(queue.locator('tbody tr')).toHaveCount(1);
+  await expect(queue).toContainText('Overdue');
+  await selectTask(page, 'case-a');
+  await page.getByLabel('Follow-up action').selectOption('close');
+  await page.getByLabel('Closure evidence').selectOption({ index: 1 });
+  await page.getByLabel('Action note').fill('Confirm the retained venue observation.');
+  await save(page);
+  await expect(queue).toContainText('No follow-ups match');
+  await page.getByLabel('Filter follow-ups').selectOption('closed');
+  await selectTask(page, 'case-a');
+  await expect(page.locator('#follow-log')).toContainText('Confirm the retained venue observation.');
+  const closeReport = JSON.parse(await download(page, 'Download as-of report'));
+  expect(closeReport.forecasts[0].reviews[0].snapshot).toEqual(snapshot.snapshot);
+  expect(closeReport.followUps.find(t => t.id === 'case-a')).toMatchObject({ state: 'closed', needsReview: false });
+
+  await page.clock.setFixedTime(new Date('2026-08-31T00:00:00Z'));
+  await page.getByText('Resolve or withdraw evidence', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Decision', exact: true }).selectOption('withdraw');
+  await page.getByLabel('Decision reason').fill('Synthetic source corrected.');
+  await page.getByRole('button', { name: 'Record decision' }).click();
+  await page.getByLabel('Filter follow-ups').selectOption('needsReview');
+  await expect(queue).toContainText('Closure evidence withdrawn');
+  await selectTask(page, 'case-a');
+  await expect(page.getByLabel('Follow-up action')).toHaveValue('reopen');
+  await page.getByLabel('Operator alias').fill('Reader');
+  await page.getByLabel('Action note').fill('Recheck after withdrawal.');
+  await save(page);
+  await page.getByLabel('Filter follow-ups').selectOption('assigned');
+  await expect(queue).toContainText('Researcher');
+  await selectTask(page, 'case-a');
+  await expect(page.locator('#follow-log')).toContainText('Recheck after withdrawal.');
+
+  await page.getByLabel(/View as of/).fill('2026-08-30T00:00:00Z');
+  await page.getByRole('button', { name: 'Apply cutoff' }).click();
+  await page.getByLabel('Filter follow-ups').selectOption('closed');
+  await expect(queue).toContainText('case-a');
+  await selectTask(page, 'case-a');
+  await expect(page.locator('#follow-form')).toBeHidden();
+  await expect(page.locator('#follow-log')).not.toContainText('Recheck after withdrawal.');
+  expect(JSON.parse(await download(page, 'Download filed score snapshot'))).toEqual(snapshot);
+  await page.getByRole('button', { name: 'Show latest' }).click();
+  await expect(page.getByRole('status')).toHaveText('Viewing the latest local records.');
+  await page.getByLabel('Filter follow-ups').selectOption('open');
+  await selectTask(page, 'case-b');
+  await page.getByLabel('Follow-up action').selectOption('close');
+  await expect(page.getByLabel('Closure evidence').locator('option')).toHaveCount(1);
+  await page.getByLabel('Operator alias').fill('Reader');
+  await page.getByLabel('Action note').fill('Updated the review checklist.');
+  await save(page);
+  await expect(queue).toContainText('No follow-ups match');
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Local register ready.');
+  const recovered = JSON.parse(await download(page, 'Download as-of report'));
+  expect(recovered.followUps.find(t => t.id === 'case-b')).toMatchObject({ state: 'closed', owner: null, needsReview: false });
+  expect(recovered.followUps.find(t => t.id === 'case-a')).toMatchObject({ state: 'assigned', overdue: true });
+  await page.getByLabel('Filter follow-ups').selectOption('all');
+  await selectTask(page, 'case-a');
+  await checkAccessibility(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
