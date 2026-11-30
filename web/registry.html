@@ -124,7 +124,13 @@
           <div id="coverage-groups"></div>
           <label id="coverage-group-label">Inspect cohort and horizon<select id="coverage-group"></select></label>
           <div id="coverage-cases"></div>
-          <p>Each missing case is allowed its lowest or highest possible score. Cases with a shared target may not reach those extremes together. These ranges describe the registered cases. They are neither statistical confidence intervals nor evidence of forecasting skill.</p>
+          <div id="shared-model" hidden>
+            <h3>One price per shared target</h3>
+            <p>Within this cohort, forecasts with the same symbol, venue, quote currency and closing instant share one hypothetical price. An accepted local observation fixes that target’s price for this calculation. Conflicting accepted prices prevent a common-price result.</p>
+            <p id="shared-summary"></p>
+            <div id="shared-targets"></div>
+          </div>
+          <p>The independent-case bounds allow each missing outcome to vary separately. Both sets of bounds describe the registered cases under their respective assumptions. Witness prices illustrate the bounds. They do not verify a market price or establish forecasting skill.</p>
           <button type="button" id="export-coverage">Download coverage audit</button>
         </div>
         <details><summary>Verify a coverage audit</summary>

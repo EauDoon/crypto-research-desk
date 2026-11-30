@@ -13,7 +13,7 @@ export { gotoOnce, withIsolatedPage } from './navigation.mjs';
 let builtAssets;
 function expectedAssets() {
   builtAssets ??= JSON.parse(readFileSync(new URL('../../dist/build-info.json', import.meta.url), 'utf8'))
-    .files.filter(name => HASHED_ASSET.test(name) && !/^(?:app-atlas|atlas|registry|app-registry|forecast-ledger|forecast-coverage|packet-outcomes)\./.test(name)).map(name => '/' + name);
+    .files.filter(name => HASHED_ASSET.test(name) && !/^(?:app-atlas|atlas|registry|app-registry|forecast-ledger|forecast-coverage|forecast-targets|packet-outcomes)\./.test(name)).map(name => '/' + name);
   return builtAssets;
 }
 

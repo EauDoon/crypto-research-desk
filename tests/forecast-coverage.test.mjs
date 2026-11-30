@@ -79,9 +79,11 @@ test('an exact uniform-benchmark tie is distinct from a range touching the bench
   ledger=await observe(ledger,'SYN-B',110,end+100001);
   const touching=group(await coverageAudit(ledger,iso(end+100001)));
   assert.equal(touching.lowerMeanBrier,2/3);assert.equal(touching.comparison,'includes_uniform');
+  assert.equal(touching.sharedTargets.comparison,'includes_uniform');
   ledger=await observe(ledger,'SYN-C',90,end+100002);
   const tie=group(await coverageAudit(ledger,iso(end+100002)));
   assert.equal(tie.lowerMeanBrier,2/3);assert.equal(tie.upperMeanBrier,2/3);assert.equal(tie.comparison,'equals_uniform');
+  assert.equal(tie.sharedTargets.comparison,'equals_uniform');
 });
 
 test('revisions never increase root coverage, legacy skew and late custody each carry their own exclusion',async()=>{
