@@ -257,3 +257,109 @@ test('assign a case, close it with local evidence, revisit a withdrawal and repl
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('register a successor, compare absolute horizon ends, preserve a stale revision draft and replay the chain', async ({ page, context, browser }) => {
+  test.setTimeout(120000);
+  const revisionTime = '2026-08-20T22:30:00Z';
+  const scoreTime = '2026-08-21T09:30:00Z';
+  const original = examplePacket();
+  const receipt = await validationReceipt(original, Date.parse(freeze));
+  let ledger = await appendEvent(emptyLedger(), { type: 'register', id: 'original', packet: original, receipt }, Date.parse(freeze));
+  function capture(horizon, at) {
+    return JSON.stringify({ symbol: original.asset.symbol, quoteCurrency: original.asset.quoteCurrency, venue: original.asset.venue,
+      observedAt: original.horizons[horizon].endAt, capturedAt: at, price: 101, sourceUrl: 'https://example.org/retained-fixture' });
+  }
+  ledger = await appendEvent(ledger, { type: 'observe', id: 'original', horizon: '12h', capture: capture(0, observed) }, Date.parse(observed));
+  ledger = await appendEvent(ledger, { type: 'review', id: 'original', reviewer: 'Reader', lesson: 'Inputs need review.',
+    followUp: 'Check the next 24-hour boundary.' }, Date.parse(observed));
+  const successor = examplePacket();
+  successor.reference.capturedAt = '2026-08-20T21:00:00Z';
+  successor.riskReview.reviewedAt = '2026-08-20T21:15:00Z';
+  for (const horizon of successor.horizons) {
+    horizon.endAt = new Date(Date.parse(horizon.endAt) + 12 * 3600000).toISOString();
+  }
+  successor.horizons[0].scenarios = structuredClone(original.horizons[1].scenarios);
+  [20,55,25].forEach((p, i) => { successor.horizons[0].scenarios[i].probability = p; });
+  const revisedReceipt = await validationReceipt(successor, Date.parse(revisionTime));
+  expect(revisedReceipt.chartEligible).toBe(true);
+  const upload = jsonFile('revision.json', JSON.stringify({ format: 'crypto-research-bundle.v1', packet: successor, receipt: revisedReceipt }));
+  const prep = async (tab, id) => {
+    await tab.getByLabel('Registration type and predecessor').selectOption('original');
+    await tab.getByLabel('Revision reason').fill('Updated judgment after the fictional observation.');
+    await tab.getByLabel('Forecast ID').fill(id);
+    await tab.getByLabel('Packet or bundle JSON').setInputFiles(upload);
+  };
+  await openRegister(page, revisionTime);
+  await page.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('initial.json', JSON.stringify(ledger)));
+  await page.getByRole('button', { name: 'Restore backup' }).click();
+  await expect(page.locator('#follow-queue')).toContainText('Check the next 24-hour boundary.');
+  const stale = await context.newPage();
+  try {
+    await openRegister(stale, revisionTime);
+    await prep(stale, 'alternate');
+    await prep(page, 'revised');
+    await page.getByRole('button', { name: 'Register revision', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Revision registered in local storage.');
+    await expect(page.getByLabel('Selected forecast')).toHaveValue('revised');
+    await expect(page.locator('#reviews')).toContainText('No retrospective filed.');
+    await expect(page.locator('#captures')).toContainText('No observations retained.');
+    const horizons = page.locator('#revision-horizons');
+    const matched = horizons.getByRole('row').nth(1);
+    await expect(matched).toContainText('24h');
+    await expect(matched).toContainText('12h');
+    await expect(matched).toContainText('awaiting scores');
+    await expect(horizons).toContainText('target mismatch');
+    await expect(page.locator('#revision-chain')).toContainText('Updated judgment after the fictional observation.');
+    await expect(page.getByLabel('Registration type and predecessor').locator('option:enabled')).toHaveText(['Independent forecast', 'Revise revised · DEMO']);
+    await stale.getByRole('button', { name: 'Register revision' }).click();
+    await expect(stale.getByRole('alert')).toContainText('Another tab saved changes');
+    await stale.getByRole('button', { name: 'Show latest' }).click();
+    await expect(stale.getByRole('status')).toHaveText('Viewing the latest local records.');
+    await expect(stale.getByRole('button', { name: 'Register revision' })).toBeDisabled();
+    await expect(stale.getByLabel('Forecast ID')).toHaveValue('alternate');
+  } finally { await stale.close(); }
+
+  await page.getByRole('button', { name: 'Open original', exact: true }).click();
+  await expect(page.locator('#reviews')).toContainText('Check the next 24-hour boundary.');
+  await page.clock.setFixedTime(new Date(scoreTime));
+  await page.getByText('Retain an observation', { exact: true }).click();
+  async function retain(horizon, id) {
+    await page.getByLabel('Observation horizon').selectOption(horizon);
+    await page.getByLabel(/Completed capture JSON/).setInputFiles(jsonFile('close.json', capture(1, scoreTime)));
+    await page.getByRole('button', { name: 'Retain capture' }).click();
+    await expect(page.locator('#captures')).toContainText(original.horizons[1].endAt.slice(0,10));
+    await expect(page.locator('#horizons tbody tr').filter({ hasText: horizon }).first()).toContainText('scored');
+    await expect(page.getByLabel('Selected forecast')).toHaveValue(id);
+  }
+  await retain('24h', 'original');
+  await page.getByRole('button', { name: 'Open revised', exact: true }).click();
+  await retain('12h', 'revised');
+  const compare = page.locator('#revision-horizons tbody tr').first();
+  await expect(compare).toContainText('comparable');
+  await expect(compare).toContainText('-10 / 10 / 0');
+  await expect(compare).toContainText('-0.150000');
+  const latest = JSON.parse(await download(page, 'Download as-of report'));
+  expect(latest.revisions[0].horizons[0]).toMatchObject({ successorHorizon:'12h', predecessorHorizon:'24h', state:'comparable' });
+  expect(latest.cohorts.every(c => c.total === 1)).toBe(true);
+  await page.getByLabel(/View as of/).fill(observed);
+  await page.getByRole('button', { name: 'Apply cutoff' }).click();
+  await expect(page.getByRole('status')).toContainText('Viewing historical records');
+  await expect(page.locator('#revision-view')).toBeHidden();
+  await expect(page.locator('#revision-chain')).toHaveText('');
+  const past = JSON.parse(await download(page, 'Download as-of report'));
+  expect(past.forecasts.map(f => f.id)).toEqual(['original']);
+  expect(past.revisions).toEqual([]);
+  await page.getByRole('button', { name: 'Show latest' }).click();
+  await expect(page.getByRole('status')).toHaveText('Viewing the latest local records.');
+  const backup = await download(page, 'Export full backup');
+  const recoveredContext = await browser.newContext({ baseURL: page.url() });
+  try {
+    const restored = await recoveredContext.newPage();
+    await openRegister(restored, scoreTime);
+    await restored.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('handoff.json', backup));
+    await restored.getByRole('button', { name: 'Restore backup' }).click();
+    await expect(restored.getByRole('status')).toHaveText('Backup verified and restored.');
+    expect(JSON.parse(await download(restored, 'Download as-of report')).revisions).toEqual(latest.revisions);
+    await checkAccessibility(restored);
+  } finally { await recoveredContext.close(); }
+});

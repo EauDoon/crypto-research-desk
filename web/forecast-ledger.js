@@ -8,7 +8,7 @@ const FORMAT = 'crypto-research-register.v2';
 export const MAX_LEDGER_BYTES = 4 * 1024 * 1024;
 const encoder = new TextEncoder();
 const fields = {
-  register: ['packet', 'receipt'], observe: ['horizon', 'capture'],
+  register: ['packet', 'receipt'], supersede: ['predecessorId','packet','receipt','reason'], observe: ['horizon', 'capture'],
   adjudicate: ['horizon', 'observationId', 'reason'], withdraw: ['horizon', 'observationId', 'reason'],
   review: ['reviewer', 'lesson', 'followUp'],
   assign: ['reviewSeq', 'actor', 'owner', 'dueAt', 'note'],
@@ -94,6 +94,54 @@ function taskAtCutoff(review, forecast, cutoff) {
     needsReview:Boolean(close?.observationId && forecast.horizons.get(close.horizon).observations.get(close.observationId).withdrawn)};
 }
 
+// Editing permits a small clock-skew allowance. Prospective research custody
+// compares the actual known input dates against the receipt's exact instant.
+function inputsByReceipt(packet, receipt) {
+  const checkedAt = timestamp(receipt.checkedAt);
+  const dated = [packet.reference.capturedAt, packet.riskReview.reviewedAt,
+    ...packet.sources.flatMap(source => [source.publishedAt,source.capturedAt])];
+  return dated.every(value => value === null || (timestamp(value) !== null && timestamp(value) <= checkedAt));
+}
+
+function revisionParent(forecasts, command, at) {
+  const parent = forecasts.get(command.predecessorId);
+  guard(parent && !parent.successorId, 'Choose an existing chain tip as predecessor.');
+  const {packet,receipt} = command;
+  guard(bounded(command.reason,2000), 'Supply the reason for superseding the forecast.');
+  guard(parent.packet.kind === packet.kind && ['symbol','venue','quoteCurrency'].every(k =>
+    packet.asset[k] === parent.packet.asset[k]), 'Revision identity must match the predecessor instrument, venue, quote currency and kind.');
+  guard(at > parent.registered && timestamp(receipt.checkedAt) >= parent.registered
+    && timestamp(packet.reference.capturedAt) >= timestamp(parent.packet.reference.capturedAt),
+    'Revision custody must follow the predecessor, with a fresh receipt and a non-regressing reference cutoff.');
+  guard(inputsByReceipt(packet, receipt), 'Forecast inputs and review must be dated by the receipt.');
+  guard(packet.horizons.some(h => timestamp(h.endAt) > at), 'At least one successor horizon must still be open.');
+  return parent;
+}
+
+function compareHorizons(parent, child, cutoff) {
+  const parentHorizons = [...parent.horizons.values()];
+  const certified = inputsByReceipt(parent.packet,parent.receipt) && inputsByReceipt(child.packet,child.receipt);
+  return [...child.horizons.values()].map(next => {
+    const sameTarget = parentHorizons.find(h => timestamp(h.spec.endAt) === timestamp(next.spec.endAt));
+    // A same-label horizon is provided only to explain why the two endpoints differ.
+    const prior = sameTarget ?? parent.horizons.get(next.spec.id);
+    const before = horizonResult(parent,prior,cutoff), after = horizonResult(child,next,cutoff);
+    const row = {predecessorHorizon:prior.spec.id,successorHorizon:next.spec.id,
+      predecessorEndAt:prior.spec.endAt,successorEndAt:next.spec.endAt,
+      predecessorState:before.state,successorState:after.state,probabilityDeltaPoints:null,brierDelta:null};
+    if (!sameTarget) return {...row,state:'target_mismatch'};
+    if (!certified) return {...row,state:'input_time_mismatch'};
+    if (before.state === 'late_registration' || after.state === 'late_registration') return {...row,state:'late_registration'};
+    const oldScenarios = prior.spec.scenarios, newScenarios = next.spec.scenarios;
+    if (!newScenarios.every((s,i) => s.label === oldScenarios[i].label && s.lower === oldScenarios[i].lower
+      && s.upper === oldScenarios[i].upper)) return {...row,state:'range_mismatch'};
+    row.probabilityDeltaPoints = newScenarios.map((s,i) => (Math.round(s.probability*100)-Math.round(oldScenarios[i].probability*100))/100);
+    if (before.state !== 'scored' || after.state !== 'scored') return {...row,state:'awaiting_scores'};
+    if (before.observedPrice !== after.observedPrice) return {...row,state:'outcome_mismatch'};
+    return {...row,state:'comparable',brierDelta:after.brier-before.brier};
+  });
+}
+
 async function apply(forecasts, command, at, seq) {
   const {type,id} = command ?? {};
   const optional = type === 'observe' && Object.hasOwn(command,'artifact') ? ['artifact'] : [];
@@ -102,15 +150,21 @@ async function apply(forecasts, command, at, seq) {
   let forecast = forecasts.get(id);
   const date = new Date(at).toISOString();
   const history = {seq,type,at:date};
-  if (type === 'register') {
+  if (type === 'register' || type === 'supersede') {
     guard(!forecast,'Forecast ID is already registered.');
     const {packet,receipt} = command;
     const result = await verifyReceipt(JSON.stringify(receipt),packet,at);
     guard(result.recordMatches && result.digestMatches && receipt.chartEligible && timestamp(receipt.checkedAt) <= at,
       'Registration requires a matching chart-eligible receipt recorded by registration time.');
     guard(![...forecasts.values()].some(f=>f.receipt.packetSha256 === receipt.packetSha256),'Packet is already registered.');
-    forecast = {id,packet,receipt,registered:at,history:[],reviews:[],horizons:new Map(packet.horizons.map(spec=>
+    const parent = type === 'supersede' ? revisionParent(forecasts,command,at) : null;
+    forecast = {id,packet,receipt,registered:at,predecessorId:parent?.id ?? null,successorId:null,
+      rootId:parent?.rootId ?? id,reason:parent ? command.reason : null,history:[],reviews:[],horizons:new Map(packet.horizons.map(spec=>
       [spec.id,{spec,observations:new Map(),choice:null}]))};
+    if (parent) {
+      parent.successorId = id;
+      Object.assign(history,{predecessorId:parent.id,reason:command.reason});
+    }
     forecasts.set(id,forecast);
     history.packetSha256 = receipt.packetSha256;
   } else {
@@ -200,6 +254,8 @@ export async function appendEvent(ledger, command, now=Date.now()) {
   const previous = ledger.head;
   const clean = structuredClone(command);
   await apply(forecasts,clean,now,seq);
+  // Retain read compatibility for old register events while enforcing exact time on new writes.
+  if (clean.type === 'register') guard(inputsByReceipt(clean.packet,clean.receipt),'Forecast inputs and review must be dated by the receipt.');
   const hash = await digest(JSON.stringify([seq,at,previous,clean]));
   const next = {format:FORMAT,head:hash,events:[...ledger.events,{seq,at,previous,command:clean,hash}]};
   checkEnvelope(next);
@@ -209,8 +265,9 @@ export async function appendEvent(ledger, command, now=Date.now()) {
 export async function report(ledger, asOf=new Date().toISOString(), now=Date.now()) {
   const cutoff = timestamp(asOf);
   guard(cutoff !== null && cutoff <= now,'Use a past or current as-of timestamp with explicit offset.');
-  const forecasts = [], followUps = [], groups = new Map();
-  for (const f of (await walk(ledger,now,cutoff)).values()) {
+  const forecasts = [], followUps = [], revisions = [], groups = new Map();
+  const visible = await walk(ledger,now,cutoff);
+  for (const f of visible.values()) {
     const horizons = horizonResults(f,cutoff);
     const current = await digest(JSON.stringify(horizons));
     const reviews = f.reviews.map(r => ({...r,task:taskAtCutoff(r,f,cutoff),stale:r.snapshotSha256 !== current}));
@@ -218,7 +275,15 @@ export async function report(ledger, asOf=new Date().toISOString(), now=Date.now
       followUps.push({id:f.id, reviewSeq:r.reviewSeq, followUp:r.followUp, reviewer:r.reviewer, ...r.task});
     }
     forecasts.push({id:f.id,symbol:f.packet.asset.symbol,quoteCurrency:f.packet.asset.quoteCurrency,venue:f.packet.asset.venue,kind:f.packet.kind,registeredAt:new Date(f.registered).toISOString(),
-      packetSha256:f.receipt.packetSha256,horizons,history:f.history,reviews});
+      packetSha256:f.receipt.packetSha256,rootId:f.rootId,predecessorId:f.predecessorId,successorId:f.successorId,
+      horizons,history:f.history,reviews});
+    if (f.predecessorId !== null) {
+      const parent = visible.get(f.predecessorId);
+      revisions.push({rootId:f.rootId,predecessorId:parent.id,successorId:f.id,
+        registeredAt:new Date(f.registered).toISOString(),predecessorRegisteredAt:new Date(parent.registered).toISOString(),
+        reason:f.reason,horizons:compareHorizons(parent,f,cutoff)});
+      continue; // Related versions are not separate cases in the original cohort denominator.
+    }
     for (const h of horizons) {
       const key = JSON.stringify([f.packet.kind,h.horizon]);
       if (!groups.has(key)) groups.set(key,{kind:f.packet.kind,horizon:h.horizon,total:0,scored:0,states:{},sumBrier:0});
@@ -232,6 +297,6 @@ export async function report(ledger, asOf=new Date().toISOString(), now=Date.now
   const priority = task => task.needsReview ? 0 : task.overdue ? 1 : task.state === 'closed' ? 3 : 2;
   followUps.sort((a,b) => priority(a)-priority(b)
     || (timestamp(a.dueAt) ?? Number.MAX_SAFE_INTEGER)-(timestamp(b.dueAt) ?? Number.MAX_SAFE_INTEGER) || a.reviewSeq-b.reviewSeq);
-  return {format:'crypto-research-audit.v2',researchOnly:true,asOf,forecasts,cohorts,followUps,
+  return {format:'crypto-research-audit.v2',researchOnly:true,asOf,forecasts,cohorts,followUps,revisions,
     limitation:'Times and authors are local declarations. Hashes detect damage, without authenticating custody or source content. Summaries describe scored horizons and show all missing cases.'};
 }
