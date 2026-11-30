@@ -6,6 +6,10 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-11-30
+
+- The offline register now shows how missing or disputed observations affect the arithmetic of a cohort's mean Brier score. Inspect every included or excluded original horizon, compare the bounds with a fixed uniform forecast, export an audit at a chosen cutoff and replay it against the register to verify its contents.
+
 ## [2.2.0] - 2026-11-30
 
 - Register checked successor forecasts from a case's current chain tip. Compare versions at shared absolute targets with matching scenario ranges and independent outcome evidence. Historical views and portable backups retain original cases, reviews and tasks.

@@ -96,7 +96,7 @@ function taskAtCutoff(review, forecast, cutoff) {
 
 // Editing permits a small clock-skew allowance. Prospective research custody
 // compares the actual known input dates against the receipt's exact instant.
-function inputsByReceipt(packet, receipt) {
+export function inputsByReceipt(packet, receipt) {
   const checkedAt = timestamp(receipt.checkedAt);
   const dated = [packet.reference.capturedAt, packet.riskReview.reviewedAt,
     ...packet.sources.flatMap(source => [source.publishedAt,source.capturedAt])];

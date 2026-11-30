@@ -90,6 +90,11 @@ export function parseLedger(text) {
   return parseBoundedJson(text, 4 * 1024 * 1024, 500000, 24, 512);
 }
 
+// Four horizons per registration. Preserve packet/register parser limits for all other inputs.
+export function parseCoverageReport(text) {
+  return parseBoundedJson(text, 4 * 1024 * 1024, 500000, 24, 2048);
+}
+
 function parseBoundedJson(text, byteLimit, nodeLimit, depthLimit, arrayLimit) {
   if (typeof text !== 'string' || text.length > byteLimit || new TextEncoder().encode(text).length > byteLimit) {
     throw new Error('Use UTF-8 JSON no larger than ' + byteLimit / 1024 + ' KiB.');

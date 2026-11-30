@@ -115,6 +115,27 @@
         <p>Coverage and scores count original registrations by packet kind and horizon. Compare successor records under Forecast revisions. These observations do not establish forecasting skill.</p>
         <div id="cohorts"></div><button type="button" id="report">Download as-of report</button>
       </section>
+      <section aria-labelledby="coverage-heading">
+        <h2 id="coverage-heading">Missing-outcome audit</h2>
+        <p>How much could missing observations change a cohort’s mean Brier score? Run the audit at the register’s selected cutoff. Lower Brier scores are better.</p>
+        <button type="button" id="run-coverage">Run coverage audit</button>
+        <div id="coverage-results" hidden>
+          <p id="coverage-summary"></p>
+          <div id="coverage-groups"></div>
+          <label id="coverage-group-label">Inspect cohort and horizon<select id="coverage-group"></select></label>
+          <div id="coverage-cases"></div>
+          <p>Each missing case is allowed its lowest or highest possible score. Cases with a shared target may not reach those extremes together. These ranges describe the registered cases. They are neither statistical confidence intervals nor evidence of forecasting skill.</p>
+          <button type="button" id="export-coverage">Download coverage audit</button>
+        </div>
+        <details><summary>Verify a coverage audit</summary>
+          <p>Recompute a saved audit at its recorded cutoff against this register’s history. The file stays in this browser.</p>
+          <form id="verify-coverage">
+            <label>Coverage audit JSON (up to 4 MiB)<input name="archive" type="file" accept=".json,application/json" required></label>
+            <button>Verify audit file</button>
+          </form>
+          <p id="coverage-verdict" hidden></p>
+        </details>
+      </section>
       <section aria-labelledby="backup-heading" data-current><h2 id="backup-heading">Backup and recovery</h2>
         <p>A backup includes the packets, retained capture text and decision history. Restore a verified backup into an empty register. Keep exported files on a trusted device.</p>
         <button type="button" id="backup">Export full backup</button>
