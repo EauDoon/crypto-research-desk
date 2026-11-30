@@ -1,9 +1,11 @@
 import { $, element } from './app-utils.js';
-import { parseLedger, parsePacket } from './packet-parse.js';
+import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js';
 import { emptyLedger, appendEvent, verifyLedger, report } from './forecast-ledger.js';
+import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
 import { timestamp } from './packet-validate.js';
 import { MAX_JSON_INPUT_BYTES } from './packet-constants.js';
 
+let coverage = null, changes;
 let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
 const field = (form, name) => $(form).elements.namedItem(name);
 const label = value => String(value).replaceAll('_', ' ');
@@ -54,7 +56,12 @@ function persist(next) {
         store.put({ revision: revision + 1, ledger: next }, 'current');
       }
     };
-    transaction.oncomplete = () => { revision++; ledger = next; resolve(); };
+    transaction.oncomplete = () => {
+      revision++;
+      ledger = next;
+      changes?.postMessage(revision);
+      resolve();
+    };
     transaction.onabort = () => reject(stale
       ? new Error('Another tab saved changes. Choose Show latest and review the selected record before retrying.')
       : transaction.error ?? new Error('The register could not be saved.'));
@@ -284,7 +291,60 @@ function renderFollowUps() {
   inspectTask(rows.some(t => t.reviewSeq === selectedReview) ? selectedReview : null);
 }
 
+function clearCoverage() {
+  coverage = null;
+  $('coverage-results').hidden = true;
+  $('coverage-verdict').hidden = true;
+  $('coverage-summary').textContent = $('coverage-verdict').textContent = '';
+  for (const id of ['coverage-groups', 'coverage-group', 'coverage-cases']) $(id).replaceChildren();
+}
+
+async function requireFreshLedger() {
+  const saved = await load();
+  if ((saved?.revision ?? 0) !== revision) {
+    clearCoverage();
+    throw new Error('The register changed in another tab. Choose Show latest, then reapply any historical cutoff.');
+  }
+}
+
+const scoreText = value => value == null ? '—' : Number(value.toPrecision(8)).toString();
+const comparisonText = {
+  no_eligible_cases: 'No eligible cases', below_uniform: 'Entire range below uniform',
+  above_uniform: 'Entire range above uniform', equals_uniform: 'Equals uniform',
+  includes_uniform: 'Range includes uniform',
+};
+
+function showCoverageCases() {
+  const group = coverage?.groups[$('coverage-group').selectedIndex];
+  if (!group) return;
+  const rows = coverage.cases.filter(c => c.kind === group.kind && c.horizon === group.horizon);
+  table('coverage-cases', 'Cases for ' + group.kind + ' · ' + group.horizon,
+    ['Forecast', 'Target end', 'Outcome state', 'Eligibility', 'Observed Brier', 'Lowest Brier', 'Highest Brier'],
+    rows.map(c => {
+      const link = element('a', c.id);
+      link.href = '#record-heading';
+      link.addEventListener('click', () => { selected = c.id; renderRecord(); });
+      return [link, c.endAt, label(c.state), label(c.eligibility), scoreText(c.observedBrier), scoreText(c.lowerBrier), scoreText(c.upperBrier)];
+    }), 'No cases for this group.');
+}
+
+function showCoverage(result) {
+  coverage = result;
+  $('coverage-summary').textContent = 'Cutoff ' + result.asOf + ' · ' + result.eventCount + ' recorded events.';
+  table('coverage-groups', 'Mean Brier bounds by original forecast cohort', ['Kind', 'Horizon', 'Registered', 'Eligible',
+    'Scored', 'Missing', 'Excluded', 'Observed mean', 'Lowest mean', 'Highest mean', 'Uniform Brier', 'Comparison'],
+    result.groups.map(g => [g.kind, g.horizon, g.registered, g.eligible, g.scored, g.missing,
+      Object.entries(g.excluded).filter(([,n]) => n > 0).map(([k,n]) => label(k) + ' ' + n).join(', ') || 'None',
+      scoreText(g.observedMeanBrier), scoreText(g.lowerMeanBrier), scoreText(g.upperMeanBrier), scoreText(g.uniformBrier), comparisonText[g.comparison]]),
+    'No original forecasts were registered by this cutoff.');
+  selectOptions($('coverage-group'), result.groups.map((g,i) => [String(i), g.kind + ' · ' + g.horizon]));
+  $('coverage-group-label').hidden = result.groups.length === 0;
+  showCoverageCases();
+  $('coverage-results').hidden = false;
+}
+
 async function render() {
+  clearCoverage();
   view = await report(ledger, cutoff || new Date().toISOString());
   $('summary').textContent = view.forecasts.length + ' forecast' + (view.forecasts.length === 1 ? '' : 's') + ' as of ' + view.asOf + '.';
   document.querySelectorAll('[data-current]').forEach(el => { el.hidden = Boolean(cutoff); });
@@ -431,6 +491,32 @@ click('latest', async () => {
   await render();
   return 'Viewing the latest local records.';
 });
+$('coverage-group').addEventListener('change', showCoverageCases);
+click('run-coverage', async () => {
+  clearCoverage();
+  const result = await coverageAudit(ledger, view.asOf);
+  await requireFreshLedger();
+  showCoverage(result);
+  return 'Coverage audit calculated for ' + result.asOf + '.';
+});
+click('export-coverage', async () => {
+  await requireFreshLedger();
+  if (!coverage) throw new Error('Run the audit at the selected cutoff before exporting.');
+  download(JSON.stringify(coverage), 'forecast-coverage-audit.json');
+  return 'Coverage audit downloaded.';
+});
+submit('verify-coverage', async () => {
+  $('coverage-verdict').hidden = true;
+  $('coverage-verdict').textContent = '';
+  const archive = parseCoverageReport(await textFile(field('verify-coverage', 'archive').files[0], 4 * 1024 * 1024));
+  if (cutoff && timestamp(archive?.asOf) > timestamp(cutoff)) throw new Error('The audit is newer than the selected cutoff. Choose Show latest to verify it.');
+  const checked = await verifyCoverage(ledger, archive);
+  await requireFreshLedger();
+  $('coverage-verdict').textContent = 'Verified against ' + checked.eventCount + ' events at ' + checked.asOf +
+    '. Ledger digest ' + (checked.head ?? 'empty register') + '.';
+  $('coverage-verdict').hidden = false;
+  return 'Coverage audit verified.';
+});
 click('report', () => { download(view, 'forecast-report.json'); return 'As-of report downloaded.'; });
 click('backup', async () => {
   await refreshStored();
@@ -450,6 +536,10 @@ submit('restore', async () => {
 
 void action(async () => {
   db = await openDatabase();
+  if (typeof BroadcastChannel === 'function') {
+    changes = new BroadcastChannel('crypto-research-forecast-register-changes');
+    changes.onmessage = event => { if (event.data !== revision) clearCoverage(); };
+  }
   await refreshStored();
   await render();
   $('workspace').hidden = false;

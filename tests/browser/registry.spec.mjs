@@ -363,3 +363,88 @@ test('register a successor, compare absolute horizon ends, preserve a stale revi
     await checkAccessibility(restored);
   } finally { await recoveredContext.close(); }
 });
+
+test('compute missing-outcome bounds, inspect excluded cases, and verify coverage at its original cutoff', async ({ page, context }) => {
+  test.setTimeout(90000);
+  await openRegister(page, final);
+  await page.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('register.json', JSON.stringify(await followUpFixture())));
+  await page.getByRole('button', { name: 'Restore backup' }).click();
+  await expect(page.getByRole('status')).toHaveText('Backup verified and restored.');
+  const run = () => page.getByRole('button', { name: 'Run coverage audit' }).click();
+  const results = page.locator('#coverage-results');
+  const cases = page.locator('#coverage-cases');
+  const groups = page.locator('#coverage-groups');
+  await run();
+  await expect(results).toBeVisible();
+  await page.getByLabel('Inspect cohort and horizon').selectOption({ label: 'synthetic · 12h' });
+  const group = groups.locator('tbody tr').filter({ hasText: '12h' });
+  await expect(group.locator('td').nth(2)).toHaveText('2');
+  await expect(group.locator('td').nth(3)).toHaveText('2');
+  await expect(group.locator('td').nth(4)).toHaveText('1');
+  await expect(group.locator('td').nth(5)).toHaveText('1');
+  await expect(group).toContainText('Entire range below uniform');
+  await expect(cases.locator('tbody tr')).toHaveCount(2);
+  await expect(cases.locator('tbody tr').filter({ hasText:'case-b' })).toContainText('observation unavailable');
+  await cases.getByRole('link', { name:'case-b' }).click();
+  await expect(page.getByLabel('Selected forecast')).toHaveValue('case-b');
+  const bytes = await download(page, 'Download coverage audit');
+  const audit = JSON.parse(bytes.toString());
+  const twelve = audit.groups.find(g => g.horizon === '12h');
+  expect(twelve).toMatchObject({ eligible:2, scored:1, missing:1, observedMeanBrier:0.375, lowerMeanBrier:0.375, upperMeanBrier:0.625 });
+  expect(audit.eventCount).toBe(5);
+  await page.getByText('Verify a coverage audit', { exact:true }).click();
+  const verify = async text => {
+    await page.getByLabel(/Coverage audit JSON/).setInputFiles(jsonFile('audit.json', text));
+    await page.getByRole('button', { name:'Verify audit file' }).click();
+  };
+  await verify(bytes);
+  await expect(page.locator('#coverage-verdict')).toContainText(audit.head);
+  const altered = structuredClone(audit);
+  altered.groups.find(g => g.horizon === '12h').missing = 0;
+  await verify(JSON.stringify(altered));
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('#coverage-verdict')).toBeHidden();
+  await page.getByLabel(/View as of/).fill(freeze);
+  await page.getByRole('button', { name:'Apply cutoff' }).click();
+  await expect(page.getByRole('status')).toContainText('Viewing historical records');
+  await expect(results).toBeHidden();
+  await run();
+  await expect(groups).toContainText('No eligible cases');
+  await expect(cases).toContainText('not matured');
+  const prior = JSON.parse(await download(page, 'Download coverage audit'));
+  expect(prior.eventCount).toBe(2);
+  expect(prior.groups.find(g => g.horizon === '12h')).toMatchObject({ eligible:0, scored:0, missing:0,
+    lowerMeanBrier:null, upperMeanBrier:null, excluded:{ not_matured:2 } });
+  await verify(bytes);
+  await expect(page.getByRole('alert')).toContainText('newer than the selected cutoff');
+
+  await page.getByRole('button', { name:'Show latest' }).click();
+  await expect(page.getByRole('status')).toContainText('Viewing the latest');
+  await expect(results).toBeHidden();
+  await run();
+  await expect(results).toBeVisible();
+  const writer = await context.newPage();
+  try {
+    await openRegister(writer, '2026-08-28T10:02:00Z');
+    await writer.getByText('File a retrospective', { exact:true }).click();
+    await writer.getByLabel('Reviewer alias').fill('Second reader');
+    await writer.getByLabel('Lesson from this forecast').fill('Confirm outstanding source coverage.');
+    await writer.getByLabel('Follow-up for future research').fill('Review the original cohort.');
+    await writer.getByRole('button', { name:'File review' }).click();
+    await expect(writer.getByRole('status')).toHaveText('Retrospective filed.');
+    await expect(results).toBeHidden();
+  } finally { await writer.close(); }
+  await page.clock.setFixedTime(new Date('2026-08-28T10:03:00Z'));
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Local register ready.');
+  const verifier = page.getByText('Verify a coverage audit', { exact:true });
+  if (!await page.getByLabel(/Coverage audit JSON/).isVisible()) await verifier.click();
+  await verify(bytes);
+  await expect(page.locator('#coverage-verdict')).toContainText('Verified against 5 events');
+  await expect(page.locator('#coverage-verdict')).toContainText(audit.head);
+  await run();
+  await expect(page.locator('#coverage-summary')).toContainText('6 recorded events');
+  await checkAccessibility(page);
+  await page.setViewportSize({ width:320, height:700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
