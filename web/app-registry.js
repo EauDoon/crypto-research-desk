@@ -56,7 +56,7 @@ function persist(next) {
     };
     transaction.oncomplete = () => { revision++; ledger = next; resolve(); };
     transaction.onabort = () => reject(stale
-      ? new Error('Another tab saved changes. Reload to read them before retrying.')
+      ? new Error('Another tab saved changes. Choose Show latest and review the selected record before retrying.')
       : transaction.error ?? new Error('The register could not be saved.'));
   });
 }
@@ -156,9 +156,66 @@ function renderRecord() {
   $('decide').querySelector('button').disabled = !choices.length;
   selectOptions(field('observe', 'horizon'), record.horizons.map(h => [h.horizon, h.horizon + ' · ' + h.endAt]));
   table('reviews', 'Filed reviews', ['Filed', 'Reviewer', 'Lesson', 'Follow-up', 'Status'],
-    record.reviews.map(r => [r.at, r.reviewer, r.lesson, r.followUp, r.stale ? 'Evidence changed' : 'Current']), 'No retrospective filed.');
+    record.reviews.map(r => [r.at, r.reviewer, r.lesson, r.followUp, r.stale ? 'Scorecard changed' : 'Current']), 'No retrospective filed.');
   table('history', 'Audit trail', ['Sequence', 'Time', 'Action', 'Horizon', 'Evidence digest', 'Reason'],
     record.history.map(e => [e.seq, e.at, e.type, e.horizon, e.observationId ?? e.packetSha256, e.reason]), 'No recorded events.');
+}
+
+let selectedReview = null;
+
+function activeTask() {
+  return view.followUps.find(task => task.reviewSeq === selectedReview);
+}
+
+function configureFollowForm() {
+  const act = field('follow-form', 'action').value;
+  $('owner-label').hidden = $('due-label').hidden = act !== 'assign';
+  field('follow-form', 'owner').required = field('follow-form', 'dueAt').required = act === 'assign';
+  $('link-label').hidden = act !== 'close';
+}
+
+function inspectTask(seq, focus = false) {
+  const changed = seq !== selectedReview;
+  selectedReview = seq;
+  const task = activeTask();
+  $('follow-detail').hidden = !task;
+  if (!task) return;
+  const forecast = view.forecasts.find(f => f.id === task.id);
+  const review = forecast.reviews.find(r => r.reviewSeq === seq);
+  if (changed) $('follow-form').reset();
+  $('follow-title').textContent = task.id + ' · review ' + seq;
+  $('follow-context').textContent = task.followUp + ' — ' + task.reviewer + ', ' + review.at + '. ' + review.lesson;
+  table('follow-log', 'Follow-up history', ['Time', 'Action', 'Operator', 'Note', 'Owner / due', 'Closure evidence'],
+    task.log.map(e => [e.at, e.type, e.actor, e.note, [e.owner, e.dueAt].filter(Boolean).join(' · '),
+      [e.horizon, e.observationId].filter(Boolean).join(' · ')]), 'No follow-up action recorded.');
+  const actions = task.state === 'closed' ? [['reopen', 'Reopen follow-up']] :
+    [['assign', task.state === 'assigned' ? 'Update assignment' : 'Assign follow-up'], ['close', 'Close follow-up']];
+  selectOptions(field('follow-form', 'action'), actions);
+  field('follow-form', 'owner').value = task.owner ?? '';
+  field('follow-form', 'dueAt').value = task.dueAt ?? '';
+  const evidence = [['', 'Process follow-up (no linked observation)']];
+  for (const h of forecast.horizons) for (const o of h.observations) {
+    if (!o.withdrawn) evidence.push([h.horizon + ':' + o.id,
+      [h.horizon, o.price, o.sourceUrl, o.id.slice(0,12)].join(' · ')]);
+  }
+  selectOptions(field('follow-form', 'source'), evidence);
+  configureFollowForm();
+  if (focus) $('follow-title').focus();
+}
+
+function renderFollowUps() {
+  const filter = $('follow-filter').value;
+  const rows = view.followUps.filter(t => filter === 'all' || t.state === filter ||
+    (filter === 'overdue' && t.overdue) || (filter === 'needsReview' && t.needsReview));
+  table('follow-queue', 'Follow-ups across forecasts', ['Review', 'Follow-up', 'State', 'Owner', 'Due', 'Attention'],
+    rows.map(t => {
+      const inspect = element('button', t.id + ' · review ' + t.reviewSeq);
+      inspect.type = 'button';
+      inspect.addEventListener('click', () => inspectTask(t.reviewSeq, true));
+      return [inspect, t.followUp, t.state, t.owner, t.dueAt,
+        [t.overdue && 'Overdue', t.needsReview && 'Closure evidence withdrawn'].filter(Boolean).join(' · ')];
+    }), 'No follow-ups match this view.');
+  inspectTask(rows.some(t => t.reviewSeq === selectedReview) ? selectedReview : null);
 }
 
 async function render() {
@@ -177,6 +234,7 @@ async function render() {
   selectOptions($('forecast'), choices);
   if (!choices.some(([id]) => id === selected)) selected = choices[0]?.[0] ?? '';
   renderRecord();
+  renderFollowUps();
   table('cohorts', 'Coverage by cohort', ['Kind', 'Horizon', 'Scored / total', 'States', 'Mean Brier'],
     view.cohorts.map(c => [c.kind, c.horizon, c.scored + ' / ' + c.total,
       Object.entries(c.states).map(([k,n]) => label(k) + ' ' + n).join(', '), c.meanBrier?.toFixed(4)]), 'No cohorts at this cutoff.');
@@ -259,6 +317,29 @@ submit('review', async () => {
     lesson: field('review', 'lesson').value.trim(), followUp: field('review', 'followUp').value.trim() });
   $('review').reset();
   return 'Retrospective filed.';
+});
+$('follow-filter').addEventListener('change', renderFollowUps);
+field('follow-form', 'action').addEventListener('change', configureFollowForm);
+click('follow-snapshot', () => {
+  const task = activeTask();
+  const forecast = view.forecasts.find(f => f.id === task.id);
+  const review = forecast.reviews.find(r => r.reviewSeq === selectedReview);
+  download({ forecast: task.id, reviewSeq: review.reviewSeq, at: review.at, reviewer: review.reviewer,
+    snapshot: review.snapshot, snapshotSha256: review.snapshotSha256 }, 'filed-scorecard-' + task.id + '-' + review.reviewSeq + '.json');
+  return 'Filed score snapshot downloaded.';
+});
+submit('follow-form', async () => {
+  const task = activeTask();
+  const val = name => field('follow-form', name).value.trim();
+  const command = { type: val('action'), id: task.id, reviewSeq: task.reviewSeq, actor: val('actor'), note: val('note') };
+  if (command.type === 'assign') Object.assign(command, { owner: val('owner'), dueAt: val('dueAt') });
+  if (command.type === 'close') {
+    const [horizon, observationId] = val('source').split(':');
+    Object.assign(command, { horizon: horizon || null, observationId: observationId ?? null });
+  }
+  await recordCommand(command);
+  field('follow-form', 'note').value = '';
+  return 'Follow-up action recorded.';
 });
 $('forecast').addEventListener('change', () => { selected = $('forecast').value; renderRecord(); });
 submit('filter', async () => {

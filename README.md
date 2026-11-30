@@ -41,7 +41,7 @@ Packet checks expose each pass or warning as text to screen readers. The include
 
 ## Register and audit forecasts offline
 
-Open **Forecast register** in the workbench to register a checked packet, retain dated observations and original evidence files, resolve disagreements and file retrospective reviews. The due-date queue shows every horizon across cases. Replay an earlier cutoff to inspect the evidence and decisions available then. Export a backup to resume in another browser or in the local SQLite CLI. The [register walkthrough and migration notes](docs/FORECAST-REGISTER.md) include a fictional two-source dispute and its acceptance ledger.
+Open **Forecast register** in the workbench to register a checked packet, retain dated observations and original evidence files, resolve disagreements and file retrospective reviews. The horizon queue shows every deadline across cases. The follow-up queue turns retrospective actions into assigned work, records closure against retained evidence or a procedure note, and flags closures affected by later withdrawals. Replay an earlier cutoff to inspect the evidence and decisions available then. Export a backup to resume in another browser or in the local SQLite CLI. The [register walkthrough and migration notes](docs/FORECAST-REGISTER.md) include a fictional two-source dispute and its acceptance ledger.
 
 ## Resolve a forecast after its horizons mature
 
