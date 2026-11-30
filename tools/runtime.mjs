@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { constants, createReadStream, readFileSync } from 'node:fs';
+import { constants, readFileSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parsePacket } from '../web/packet-parse.js';
@@ -61,13 +61,18 @@ export async function readJsonFile(path, limit) {
 
 // Streams a file through SHA-256, so retained captures of any size can be hashed.
 export async function hashFile(path) {
-  const kind = await stat(path).catch(() => null);
-  if (!kind) throw new InputError('The capture file cannot be opened.');
-  if (!kind.isFile()) throw new InputError('The capture path is not a regular file.');
-  const hash = createHash('sha256');
-  let bytes = 0;
+  let file;
+  try { file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK || 0)); }
+  catch { throw new InputError('The capture file cannot be opened.'); }
   try {
-    for await (const chunk of createReadStream(path)) { hash.update(chunk); bytes += chunk.length; }
-  } catch { throw new InputError('The capture file cannot be read.'); }
-  return { sha256: hash.digest('hex'), bytes };
+    if (!(await file.stat()).isFile()) throw new InputError('The capture path is not a regular file.');
+    const hash = createHash('sha256');
+    let bytes = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      hash.update(chunk); bytes += chunk.length;
+    }
+    return { sha256: hash.digest('hex'), bytes };
+  } catch (error) {
+    throw error instanceof InputError ? error : new InputError('The capture file cannot be read.');
+  } finally { await file.close(); }
 }
