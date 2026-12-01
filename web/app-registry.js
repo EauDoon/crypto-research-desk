@@ -3,11 +3,12 @@ import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js
 import { emptyLedger, appendEvent, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
 import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
 import { studyScorecard } from './forecast-studies.js';
-import { sourceAudit } from './forecast-sources.js';
+import { resolutionReport, sourceAudit } from './forecast-sources.js';
 import { timestamp } from './packet-validate.js';
 import { HORIZONS, MAX_JSON_INPUT_BYTES } from './packet-constants.js';
 
 let studyCard = null, sources = null, coverage = null, handoff = null, changes;
+let resolutionStale = false;
 let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
 const field = (form, name) => $(form).elements.namedItem(name);
 const label = value => String(value).replaceAll('_', ' ');
@@ -40,6 +41,7 @@ async function refreshStored() {
   await verifyLedger(current);
   revision = saved?.revision ?? 0;
   ledger = current;
+  resolutionStale = false;
 }
 
 // All asynchronous hashing and validation finish before starting the transaction.
@@ -191,12 +193,81 @@ function renderRevisions(record) {
   showRevisionPair(chain.find(edge => edge.successorId === record.id) ?? chain[0]);
 }
 
+function currentHorizon(id) {
+  return view.forecasts.find(f => f.id === selected)?.horizons.find(h => h.horizon === id);
+}
+
+function configureDecision() {
+  const horizon = field('decide', 'observation').value.split(':')[0];
+  const planned = Boolean(currentHorizon(horizon)?.resolution);
+  selectOptions(field('decide', 'action'), [
+    planned ? ['', 'Choose a decision'] : ['adjudicate', 'Select observation for scoring'],
+    ['withdraw', 'Withdraw observation'],
+  ]);
+}
+
+async function selectedResolutionReport() {
+  const h = currentHorizon($('resolution-horizon').value);
+  if (!h?.resolution || resolutionStale) throw new Error('Refresh the register and select a planned horizon.');
+  const record = await resolutionReport(ledger, selected, h.horizon, view.asOf);
+  await requireFreshLedger();
+  return record;
+}
+
+function showResolution() {
+  const h = currentHorizon($('resolution-horizon').value);
+  const plan = h?.resolution;
+  $('plan-resolution').querySelector('button').disabled = resolutionStale;
+  $('plan-stale').hidden = !resolutionStale;
+  $('resolution-panel').hidden = !plan;
+  $('resolution-stale').hidden = !resolutionStale;
+  $('resolution-detail').hidden = resolutionStale;
+  $('resolution-readback').hidden = true;
+  if (!plan || resolutionStale) return;
+  const states = {before_target:'Before target close',collecting:'Collecting observations',resolved:'Resolved',
+    conflicting:'Conflicting eligible observations',no_eligible_source:'No eligible source'};
+  $('resolution-definition').textContent = 'Terminal price definition · ' + plan.definition;
+  $('resolution-sources').textContent = 'Primary source ' + plan.primaryUrl + ' · Reserve source ' + (plan.reserveUrl ?? 'None');
+  $('resolution-timing').textContent = 'Target close ' + h.endAt + ' · Exclusive receipt deadline ' + plan.deadline;
+  const winner = plan.candidates.find(c => c.id === plan.selectedId);
+  $('check-resolution-source').hidden = $('resolution-price-note').hidden = !winner;
+  $('resolution-result').textContent = states[plan.status] + (winner ?
+    ' · Selected ' + winner.tier + ' source ' + winner.sourceUrl + ' · Final price ' + h.observedPrice :
+    (plan.tier ? ' · Tier ' + plan.tier : '') + ' · No final price at this cutoff');
+  $('resolution-receipt').textContent = 'Sealed ' + plan.plannedAt + ' · Event ' + plan.planSeq + ' · SHA-256 ' +
+    ledger.events[plan.planSeq - 1].hash + ' · Viewed as of ' + view.asOf;
+  table('resolution-candidates', 'Candidate observations at the selected cutoff',
+    ['Observation SHA-256', 'Source URL', 'Tier', 'Price', 'Recorded at', 'Disposition'],
+    plan.candidates.map(c => [c.id, c.sourceUrl, c.tier ?? 'Unlisted', c.price, c.recordedAt,
+      label(c.disposition) + (c.id === plan.selectedId ? ' · selected' : '')]), 'No observations recorded at this cutoff.');
+}
+
+function listResolutionHorizons(record) {
+  const form = $('plan-resolution');
+  if (form.dataset.caseId !== record.id) {
+    form.reset();
+    form.dataset.caseId = record.id;
+  }
+  const choices = horizons => horizons.map(h => [h.horizon, h.horizon + ' · ' + h.endAt]);
+  const now = Date.now();
+  const remaining = record.horizons.filter(h => !h.resolution && timestamp(h.endAt) > now);
+  const select = field('plan-resolution', 'horizon');
+  const drafting = [...form.querySelectorAll('input,textarea')].some(input => input.value.trim());
+  const expiredDraft = drafting && !remaining.some(h => h.horizon === select.value);
+  selectOptions(select, [...(expiredDraft ? [['', 'Choose an open horizon']] : []), ...choices(remaining)]);
+  if (expiredDraft) select.value = '';
+  $('resolution-setup').hidden = remaining.length === 0;
+  selectOptions($('resolution-horizon'), choices(record.horizons.filter(h => h.resolution)));
+  showResolution();
+}
+
 function renderRecord() {
   const record = view.forecasts.find(f => f.id === selected);
   $('record').hidden = !record;
   renderRevisions(record);
   if (!record) return;
   $('forecast').value = record.id;
+  listResolutionHorizons(record);
   $('identity').textContent = [record.symbol, record.kind, record.venue, record.quoteCurrency, 'Registered ' + record.registeredAt].join(' · ');
   table('horizons', 'Forecast outcomes', ['Horizon', 'End', 'State', 'Result', 'Brier', 'Observations'],
     record.horizons.map(h => [h.horizon, h.endAt, label(h.state), h.outcome, h.brier, h.observations.length]), '');
@@ -229,6 +300,7 @@ function renderRecord() {
     if (!obs.withdrawn) choices.push([h.horizon + ':' + obs.id, [h.horizon, obs.price, obs.sourceUrl, obs.id.slice(0,12)].join(' · ')]);
   }
   selectOptions(field('decide', 'observation'), choices);
+  configureDecision();
   $('decide').querySelector('button').disabled = !choices.length;
   selectOptions(field('observe', 'horizon'), record.horizons.map(h => [h.horizon, h.horizon + ' · ' + h.endAt]));
   table('reviews', 'Filed reviews', ['Filed', 'Reviewer', 'Lesson', 'Follow-up', 'Status'],
@@ -373,7 +445,10 @@ function sourceAuditRow(row) {
     selected = row.id;
     renderRecord();
     const key = row.horizon + ':' + row.observationId;
-    if (!cutoff && !row.withdrawn) field('decide', 'observation').value = key;
+    if (!cutoff && !row.withdrawn) {
+      field('decide', 'observation').value = key;
+      configureDecision();
+    }
     const capture = [...$('captures').querySelectorAll('button[data-observation]')].find(button => button.dataset.observation === key);
     capture?.focus();
   });
@@ -423,6 +498,8 @@ function clearCoverage() {
 async function requireFreshLedger() {
   const saved = await load();
   if ((saved?.revision ?? 0) !== revision) {
+    resolutionStale = true;
+    showResolution();
     clearCoverage();
     clearSources();
     clearStudyCard();
@@ -572,6 +649,44 @@ submit('register', async () => {
   listPredecessors();
   return predecessorId ? 'Revision registered in local storage.' : 'Forecast registered in local storage.';
 });
+$('resolution-horizon').addEventListener('change', showResolution);
+$('resolution-setup').addEventListener('toggle', () => {
+  const record = view?.forecasts.find(f => f.id === selected);
+  if ($('resolution-setup').open && record) listResolutionHorizons(record);
+});
+field('decide', 'observation').addEventListener('change', configureDecision);
+submit('plan-resolution', async () => {
+  const val = name => field('plan-resolution', name).value.trim();
+  const horizon = val('horizon');
+  const target = currentHorizon(horizon);
+  if (!target || timestamp(target.endAt) <= Date.now()) {
+    listResolutionHorizons(view.forecasts.find(f => f.id === selected));
+    throw new Error('The selected horizon has closed. Choose an open horizon to seal a plan.');
+  }
+  await requireFreshLedger();
+  await recordCommand({type:'plan-resolution',id:selected,horizon,definition:val('definition'),
+    primaryUrl:val('primaryUrl'),reserveUrl:val('reserveUrl') || null,deadline:val('deadline')});
+  $('plan-resolution').reset();
+  listResolutionHorizons(view.forecasts.find(f => f.id === selected));
+  $('resolution-horizon').value = horizon;
+  showResolution();
+  return 'Resolution plan sealed.';
+});
+click('check-resolution-source', async () => {
+  const {selectedSourceReadback:check} = await selectedResolutionReport();
+  if (!check) throw new Error('This cutoff has no selected observation to check.');
+  $('resolution-readback').textContent = (sourceStatus[check.status] ?? label(check.status)) +
+    (check.needsReview ? ' · Score source needs review' : '') +
+    check.matches.map(m => ' · Tape row ' + m.row + ' price ' + m.price).join('') +
+    (check.sourceArtifactSha256 ? ' · Source file SHA-256 ' + check.sourceArtifactSha256 : '');
+  $('resolution-readback').hidden = false;
+  return 'Selected source readback completed.';
+});
+click('export-resolution', async () => {
+  const record = await selectedResolutionReport();
+  download(JSON.stringify(record), 'resolution-' + selected + '-' + $('resolution-horizon').value + '.json');
+  return 'Resolution record downloaded.';
+});
 submit('observe', async () => {
   const capture = await textFile(field('observe', 'capture').files[0], 16384);
   const command = { type: 'observe', id: selected, horizon: field('observe', 'horizon').value, capture };
@@ -711,7 +826,11 @@ submit('verify-coverage', async () => {
   $('coverage-verdict').hidden = false;
   return 'Coverage audit verified.';
 });
-click('report', () => { download(view, 'forecast-report.json'); return 'As-of report downloaded.'; });
+click('report', async () => {
+  await requireFreshLedger();
+  download(view, 'forecast-report.json');
+  return 'As-of report downloaded.';
+});
 click('backup', async () => {
   await refreshStored();
   await render();
@@ -800,6 +919,10 @@ void action(async () => {
     changes = new BroadcastChannel('crypto-research-forecast-register-changes');
     changes.onmessage = event => {
       if (event.data !== revision) {
+        if (event.data > revision) {
+          resolutionStale = true;
+          if (view) showResolution();
+        }
         clearCoverage();
         if (studyCard) {
           clearStudyCard();
