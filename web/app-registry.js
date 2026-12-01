@@ -2,11 +2,12 @@ import { $, element } from './app-utils.js';
 import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js';
 import { emptyLedger, appendEvent, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
 import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
+import { studyScorecard } from './forecast-studies.js';
 import { sourceAudit } from './forecast-sources.js';
 import { timestamp } from './packet-validate.js';
-import { MAX_JSON_INPUT_BYTES } from './packet-constants.js';
+import { HORIZONS, MAX_JSON_INPUT_BYTES } from './packet-constants.js';
 
-let sources = null, coverage = null, handoff = null, changes;
+let studyCard = null, sources = null, coverage = null, handoff = null, changes;
 let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
 const field = (form, name) => $(form).elements.namedItem(name);
 const label = value => String(value).replaceAll('_', ' ');
@@ -293,6 +294,66 @@ function renderFollowUps() {
   inspectTask(rows.some(t => t.reviewSeq === selectedReview) ? selectedReview : null);
 }
 
+function clearStudyCard() {
+  studyCard = null;
+  $('study-results').hidden = true;
+  $('study-rows').replaceChildren();
+}
+
+function listStudyMembers() {
+  const container = $('study-members');
+  const chosen = new Set([...container.querySelectorAll('input:checked')].map(input => input.value));
+  container.replaceChildren();
+  const horizon = field('seal-study', 'horizon').value;
+  const originals = view.forecasts.filter(f => f.predecessorId === null);
+  for (const f of originals) {
+    const option = element('input');
+    option.type = 'checkbox';
+    option.name = 'member';
+    option.value = f.id;
+    option.checked = chosen.has(f.id);
+    const target = f.horizons.find(h => h.horizon === horizon);
+    const line = element('label');
+    line.append(option, element('span', [f.id, f.kind, target?.endAt ?? 'No target at this horizon'].join(' · ')));
+    container.append(line);
+  }
+  if (!originals.length) container.append(element('p', 'Register an original forecast to build a roster.'));
+}
+
+function listStudies() {
+  const studies = view.studies;
+  const choices = studies.map(s => [s.id, [s.id, s.horizon, s.question].join(' · ')]);
+  selectOptions(field('inspect-study', 'study'), choices);
+  $('inspect-study').hidden = !choices.length;
+  $('studies-empty').hidden = choices.length > 0;
+  if (!cutoff) listStudyMembers();
+}
+
+function showStudyCard(card) {
+  studyCard = card;
+  const {study,summary} = card;
+  $('study-title').textContent = study.id + ' · ' + study.horizon;
+  $('study-question').textContent = study.question;
+  $('study-progress').textContent = (summary.status === 'complete' ? 'Complete' : 'Incomplete') +
+    ' · Scored ' + summary.scored + ' of ' + summary.expected + ' · Pending ' + summary.pending + ' · Unresolved ' + summary.unresolved;
+  const comparisons = {below_uniform:'Below uniform',equals_uniform:'Equals uniform',above_uniform:'Above uniform'};
+  $('study-scores').textContent = summary.meanBrier === null ? 'Study mean awaits every member’s outcome.' :
+    'Mean Brier ' + scoreText(summary.meanBrier) + ' · Uniform reference ' + scoreText(summary.uniformBrier) +
+    ' · ' + comparisons[summary.comparison] + '. Lower Brier scores are better.';
+  table('study-rows', 'Sealed roster at the selected cutoff',
+    ['Forecast', 'Packet SHA-256', 'Target close', 'State', 'Observed price', 'Outcome', 'Brier score'],
+    card.rows.map(row => {
+      const link = element('a', row.id);
+      link.href = '#record-heading';
+      link.addEventListener('click', () => { selected = row.id; renderRecord(); });
+      return [link, row.packetSha256, row.endAt, label(row.state), row.observedPrice, row.outcome, scoreText(row.observedBrier)];
+    }), 'No roster members.');
+  $('study-prefix').textContent = study.kind + ' · Sealed ' + study.sealedAt + ' · Event ' + study.sealSeq +
+    ' · Seal hash ' + study.sealHash + ' · Cutoff ' + card.asOf + ' · ' + card.eventCount + ' events · Register head ' + card.head;
+  $('study-limitation').textContent = card.limitation;
+  $('study-results').hidden = false;
+}
+
 const sourceStatus = {
   matched: 'Prices match', mismatch: 'Worksheet and tape disagree', conflicting_rows: 'Tape rows disagree',
   no_target: 'No row for this target', missing_artifact: 'No source file retained',
@@ -364,6 +425,7 @@ async function requireFreshLedger() {
   if ((saved?.revision ?? 0) !== revision) {
     clearCoverage();
     clearSources();
+    clearStudyCard();
     throw new Error('The register changed in another tab. Choose Show latest, then reapply any historical cutoff.');
   }
 }
@@ -435,6 +497,7 @@ async function render() {
   if (handoff && (cutoff || revision !== handoff.revision || handoff.comparison.localHead !== ledger.head)) clearHandoff();
   clearCoverage();
   clearSources();
+  clearStudyCard();
   view = await report(ledger, cutoff || new Date().toISOString());
   $('summary').textContent = view.forecasts.length + ' forecast' + (view.forecasts.length === 1 ? '' : 's') + ' as of ' + view.asOf + '.';
   document.querySelectorAll('[data-current]').forEach(el => { el.hidden = Boolean(cutoff); });
@@ -452,6 +515,7 @@ async function render() {
   renderRecord();
   renderFollowUps();
   listPredecessors();
+  listStudies();
   table('cohorts', 'Coverage of original registrations by cohort', ['Kind', 'Horizon', 'Scored / total', 'States', 'Mean Brier'],
     view.cohorts.map(c => [c.kind, c.horizon, c.scored + ' / ' + c.total,
       Object.entries(c.states).map(([k,n]) => label(k) + ' ' + n).join(', '), c.meanBrier?.toFixed(4)]), 'No cohorts at this cutoff.');
@@ -486,7 +550,7 @@ async function recordCommand(command) {
   if (cutoff) throw new Error('Show latest before recording an event.');
   const next = await appendEvent(ledger, command);
   await persist(next);
-  selected = command.id;
+  if (command.type !== 'seal-study') selected = command.id;
   await render();
 }
 
@@ -580,6 +644,32 @@ click('latest', async () => {
   field('filter', 'cutoff').value = '';
   await render();
   return 'Viewing the latest local records.';
+});
+selectOptions(field('seal-study', 'horizon'), HORIZONS.map(h => [h.id,h.label]));
+field('seal-study', 'horizon').addEventListener('change', listStudyMembers);
+submit('seal-study', async () => {
+  const id = field('seal-study', 'id').value.trim();
+  const members = [...$('study-members').querySelectorAll('input:checked')].map(input => input.value);
+  await recordCommand({type:'seal-study',id,question:field('seal-study', 'question').value.trim(),
+    horizon:field('seal-study', 'horizon').value,members});
+  $('seal-study').reset();
+  listStudyMembers();
+  field('inspect-study', 'study').value = id;
+  return 'Study sealed. Inspect the scorecard to review its fixed roster.';
+});
+field('inspect-study', 'study').addEventListener('change', clearStudyCard);
+submit('inspect-study', async () => {
+  clearStudyCard();
+  const card = await studyScorecard(ledger, field('inspect-study', 'study').value, view.asOf);
+  await requireFreshLedger();
+  showStudyCard(card);
+  return 'Study scorecard calculated for ' + card.asOf + '.';
+});
+click('export-study', async () => {
+  await requireFreshLedger();
+  if (!studyCard) throw new Error('Inspect the study at the selected cutoff before exporting.');
+  download(JSON.stringify(studyCard), 'study-' + studyCard.study.id + '-scorecard.json');
+  return 'Study scorecard downloaded.';
 });
 $('source-review-only').addEventListener('change', showSourceRows);
 click('run-sources', async () => {
@@ -711,6 +801,10 @@ void action(async () => {
     changes.onmessage = event => {
       if (event.data !== revision) {
         clearCoverage();
+        if (studyCard) {
+          clearStudyCard();
+          $('status').textContent = 'Another tab changed the register. Choose Show latest and inspect the study again.';
+        }
         if (sources) {
           clearSources();
           $('status').textContent = 'Another tab changed the register. Choose Show latest and run the source audit again.';

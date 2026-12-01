@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
 import { emptyLedger, appendEvent } from '../../web/forecast-ledger.js';
 import { syntheticHandoffArchives } from '../../examples/synthetic-handoff.mjs';
+import { syntheticStudyArchive, syntheticStudyPlan } from '../../examples/synthetic-study.mjs';
 import { syntheticSourceArchive } from '../../examples/synthetic-source-audit.mjs';
 import { syntheticSharedTargetArchive } from '../../examples/synthetic-shared-target.mjs';
 import { examplePacket } from '../../web/example.js';
@@ -744,4 +745,110 @@ test('read back a scored worksheet, correct it from retained bytes, and replay t
     await asOf(restored, observed);
     expect(await download(restored, 'Download source audit')).toEqual(earlyBytes);
   } finally { await recovery.close(); }
+});
+
+test('seal a prospective roster, inspect its complete score, then replay it after a withdrawal', async ({page,context,browser}) => {
+  test.setTimeout(90000);
+  const archive = await syntheticStudyArchive();
+  const {id,question,members} = syntheticStudyPlan;
+  const at = hhmm => '2026-08-20T'+hhmm+':00Z';
+  const prefix = n => ({...archive,head:archive.events[n-1].hash,events:archive.events.slice(0,n)});
+  const card = page.locator('#study-results');
+  const inspect = async tab => {
+    await tab.getByRole('button', {name:'Inspect study scorecard'}).click();
+    await expect(tab.locator('#study-results')).toBeVisible();
+  };
+  const cutoff = async (tab,date) => {
+    await tab.getByLabel(/View as of/).fill(date);
+    await tab.getByRole('button', {name:'Apply cutoff'}).click();
+    await expect(tab.getByRole('status')).toContainText('Viewing historical records');
+    await expect(tab.locator('#study-results')).toBeHidden();
+  };
+  await openRegister(page, at('10:00'));
+  await restoreRegister(page, prefix(2));
+  await page.getByText('Set up a study', {exact:true}).click();
+  await page.getByLabel('Study ID', {exact:true}).fill(id);
+  await page.getByLabel('Study question').fill(question);
+  const seal = page.getByRole('button', {name:'Seal study',exact:true});
+  await seal.click();
+  await expect(page.getByRole('alert')).toContainText('distinct original case IDs');
+  expect(JSON.parse(await download(page, 'Export full backup'))).toEqual(prefix(2));
+  for (const member of members) await page.getByRole('checkbox', {name:new RegExp('^'+member+' ·')}).check();
+  await seal.click();
+  await expect(page.getByRole('status')).toContainText('Study sealed.');
+  expect(JSON.parse(await download(page,'Export full backup'))).toEqual(prefix(3));
+  await inspect(page);
+  await expect(page.locator('#study-question')).toHaveText(question);
+  await expect(page.locator('#study-progress')).toContainText('Scored 0 of 2 · Pending 2');
+  const writer = await context.newPage();
+  let complete;
+  try {
+    await openRegister(writer, final);
+    await previewHandoff(writer,prefix(7),'Incoming history extends this register');
+    await writer.getByRole('button',{name:'Apply reviewed extension'}).click();
+    await expect(writer.getByRole('status')).toContainText('Handoff applied.');
+    await expect(card).toBeHidden();
+    await page.getByRole('button',{name:'Inspect study scorecard'}).click();
+    await expect(page.getByRole('alert')).toContainText('changed in another tab');
+    await page.getByRole('button',{name:'Show latest'}).click();
+    await expect(page.getByRole('status')).toContainText('Viewing the latest');
+    await cutoff(page, at('09:59'));
+    await expect(page.getByText('No studies were sealed by this cutoff.')).toBeVisible();
+    await expect(page.getByRole('button',{name:'Inspect study scorecard'})).toBeHidden();
+    await expect(page.getByText('Set up a study',{exact:true})).toBeHidden();
+    await cutoff(page, at('21:15'));
+    await inspect(page);
+    await expect(page.locator('#study-progress')).toContainText('Scored 1 of 2 · Pending 0 · Unresolved 1');
+    await expect(page.locator('#study-scores')).toContainText('awaits every member');
+    await cutoff(page, at('22:00'));
+    await inspect(page);
+    await expect(page.locator('#study-progress')).toContainText('Complete · Scored 2 of 2');
+    await expect(page.locator('#study-scores')).toContainText('Mean Brier 1 · Uniform reference');
+    await expect(page.locator('#study-scores')).toContainText('Above uniform');
+    await expect(page.locator('#study-rows tbody tr')).toHaveCount(2);
+    await expect(page.locator('#study-rows')).not.toContainText('outside');
+    await page.locator('#study-rows').getByRole('link',{name:'study-bull'}).click();
+    await expect(page.locator('#forecast')).toHaveValue('study-bull');
+    complete = await download(page,'Download study scorecard');
+    expect(JSON.parse(complete)).toMatchObject({eventCount:7,head:prefix(7).head,
+      study:{id,sealHash:prefix(3).head,members},summary:{expected:2,scored:2,meanBrier:1}});
+    await checkAccessibility(page);
+    await page.setViewportSize({width:320,height:700});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await writer.clock.setFixedTime(new Date(at('23:00')));
+    const withdrawal = archive.events[7].command;
+    await writer.locator('#forecast').selectOption(withdrawal.id);
+    await writer.getByText('Resolve or withdraw evidence',{exact:true}).click();
+    await writer.getByRole('combobox',{name:'Retained observation',exact:true}).selectOption(withdrawal.horizon+':'+withdrawal.observationId);
+    await writer.getByRole('combobox',{name:'Decision',exact:true}).selectOption('withdraw');
+    await writer.getByLabel('Decision reason').fill(withdrawal.reason);
+    await writer.getByRole('button',{name:'Record decision'}).click();
+    await expect(writer.getByRole('status')).toHaveText('Evidence decision recorded.');
+    await expect(card).toBeHidden();
+    await expect(page.getByRole('button',{name:'Download study scorecard'})).toBeHidden();
+  } finally { await writer.close(); }
+  await page.clock.setFixedTime(new Date(final));
+  await page.getByRole('button',{name:'Show latest'}).click();
+  await inspect(page);
+  const current = JSON.parse(await download(page,'Download study scorecard'));
+  expect(current).toMatchObject({head:archive.head,study:{members},summary:{status:'incomplete',expected:2,scored:1,
+    pending:0,unresolved:1,meanBrier:null,comparison:'awaiting_outcomes'}});
+  if (!await seal.isVisible()) await page.getByText('Set up a study',{exact:true}).click();
+  await page.getByLabel('Study ID',{exact:true}).fill('late-cohort');
+  await page.getByLabel('Study question').fill('Can this roster still be sealed?');
+  await page.getByRole('checkbox',{name:/^study-bear ·/}).check();
+  await seal.click();
+  await expect(page.getByRole('alert')).toContainText('strictly before');
+  const saved = await download(page,'Export full backup');
+  expect(JSON.parse(saved)).toEqual(archive);
+  const clean = await browser.newContext({baseURL:page.url()});
+  try {
+    const restored = await clean.newPage();
+    await openRegister(restored,final);
+    await restoreRegister(restored,JSON.parse(saved));
+    await cutoff(restored,at('22:00'));
+    await inspect(restored);
+    expect(await download(restored,'Download study scorecard')).toEqual(complete);
+  } finally { await clean.close(); }
 });

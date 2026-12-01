@@ -6,6 +6,10 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-01
+
+- Seal a research question, horizon and roster of original forecasts before their targets close. Study scorecards retain that denominator through later registrations and evidence changes. The mean appears only when every member has a score at the selected cutoff.
+
 ## [2.6.0] - 2026-12-01
 
 - Read back the prices in retained local quote tapes at a chosen cutoff. The forecast register and CLI list matching source rows, discrepancies and unavailable evidence, and identify the worksheets actually used in scores. Historical views preserve the evidence before and after a correction.
