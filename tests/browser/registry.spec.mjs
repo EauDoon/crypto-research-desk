@@ -625,3 +625,30 @@ test('a competing tab invalidates the reviewed handoff and its own continuation 
     expect(JSON.parse(await download(page, 'Export full backup'))).toEqual(fork);
   } finally { await sibling.close(); }
 });
+
+test('concurrent handoff applies from the same reviewed head commit exactly one tail without tab notifications', async ({page,context}) => {
+  test.setTimeout(60000);
+  await context.addInitScript(() => { Object.defineProperty(window, 'BroadcastChannel', { value:undefined }); });
+  const {prefix, continuation, fork} = await syntheticHandoffArchives();
+  await openRegister(page, final);
+  await restoreRegister(page, prefix);
+  const other = await context.newPage();
+  try {
+    await openRegister(other, final);
+    await Promise.all([previewHandoff(page, continuation, 'Incoming history extends this register'),
+      previewHandoff(other, fork, 'Incoming history extends this register')]);
+    const tabs = [page, other];
+    await Promise.all(tabs.map(tab => tab.getByRole('button', { name:'Apply reviewed extension' }).click()));
+    await expect.poll(async () => {
+      const verdicts = await Promise.all(tabs.map(async tab => {
+        if (await tab.getByRole('alert').isVisible()) return 'stale';
+        return (await tab.getByRole('status').textContent()) === 'Handoff applied. Added 2 events.' ? 'applied' : 'pending';
+      }));
+      return verdicts.sort();
+    }).toEqual(['applied','stale']);
+    const winner = (await page.getByRole('alert').isVisible()) ? fork : continuation;
+    await page.reload();
+    await expect(page.getByRole('status')).toHaveText('Local register ready.');
+    expect(JSON.parse(await download(page, 'Export full backup'))).toEqual(winner);
+  } finally { await other.close(); }
+});
