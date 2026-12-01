@@ -1031,6 +1031,7 @@ test('seal fixed paired roles, withhold unequal prices and reproduce the correct
     await page.getByRole('button',{name:'Inspect trial scorecard'}).click();
     await expect(page.getByRole('alert')).toContainText('changed in another tab');
     await page.getByRole('button',{name:'Show latest'}).click();
+    await expect(page.getByRole('status')).toHaveText('Viewing the latest local records.');
     await cutoff(page,'09:59');
     await expect(page.getByText('No paired trials were sealed by this cutoff.')).toBeVisible();
     await expect(page.getByRole('button',{name:'Inspect trial scorecard'})).toBeHidden();
@@ -1071,6 +1072,7 @@ test('seal fixed paired roles, withhold unequal prices and reproduce the correct
   } finally { await writer.close(); }
   await page.clock.setFixedTime(new Date(final));
   await page.getByRole('button',{name:'Show latest'}).click();
+  await expect(page.getByRole('status')).toHaveText('Viewing the latest local records.');
   await inspect(page);
   expect(JSON.parse(await download(page,'Download trial scorecard'))).toMatchObject({head:archive.head,
     summary:{comparable:0,status:'incomplete',meanDeltaBrier:null},rows:[{status:'awaiting_scores'}]});
