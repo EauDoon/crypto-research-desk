@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'node:fs';
 import { assertSupportedNode, readJsonFile, readTextFile, readBoundedFile } from './runtime.mjs';
 import { MAX_JSON_INPUT_BYTES } from '../web/packet-constants.js';
+import { studyScorecard } from '../web/forecast-studies.js';
 import { sourceAudit } from '../web/forecast-sources.js';
 import { coverageAudit, verifyCoverage } from '../web/forecast-coverage.js';
 import { parseCoverageReport, parseLedger } from '../web/packet-parse.js';
@@ -12,6 +13,9 @@ const usage = `node tools/forecast-register.mjs DATABASE COMMAND [arguments]
   register ID PACKET.json RECEIPT.json
   supersede PREDECESSOR_ID NEW_ID PACKET.json RECEIPT.json REASON
   revisions [AS_OF]
+  seal-study PLAN.json
+  list-studies [AS_OF]
+  study-report STUDY_ID [AS_OF]
   source-audit [AS_OF]
   coverage [AS_OF]
   verify-coverage AUDIT.json
@@ -31,10 +35,18 @@ const usage = `node tools/forecast-register.mjs DATABASE COMMAND [arguments]
   advance-handoff BACKUP.json REVIEWED_LOCAL_HEAD REVIEWED_INCOMING_HEAD
 
 Output is JSON. A restore requires a new or empty workspace. Use empty for a null head. Capture URLs remain local metadata.`;
-const arity = {init:[0],register:[3],supersede:[5],revisions:[0,1],coverage:[0,1],'source-audit':[0,1],'verify-coverage':[1],observe:[3,4],adjudicate:[4],withdraw:[4],review:[4],
+const arity = {init:[0],register:[3],supersede:[5],revisions:[0,1],coverage:[0,1],'seal-study':[1],'list-studies':[0,1],'study-report':[1,2],'source-audit':[0,1],'verify-coverage':[1],observe:[3,4],adjudicate:[4],withdraw:[4],review:[4],
   assign:[6],close:[4,6],reopen:[4],'follow-ups':[0,1],report:[0,1],verify:[0],backup:[0],restore:[1],'compare-handoff':[1],'advance-handoff':[3]};
 
 async function commandFor(type,[id,...args]) {
+  if (type === 'seal-study') {
+    const plan = await readJsonFile(id,MAX_JSON_INPUT_BYTES);
+    const keys = ['id','question','horizon','members'];
+    if (Object.keys(plan).length !== keys.length || !keys.every(key=>Object.hasOwn(plan,key))) {
+      throw new Error('A study plan contains exactly id, question, horizon and members.');
+    }
+    return {type,id:plan.id,question:plan.question,horizon:plan.horizon,members:plan.members};
+  }
   if (type === 'register' || type === 'supersede') {
     const [packetPath,receiptPath] = type === 'register' ? args : args.slice(1);
     const [packet,receipt] = await Promise.all([readJsonFile(packetPath,MAX_JSON_INPUT_BYTES),readJsonFile(receiptPath,65536)]);
@@ -60,7 +72,7 @@ async function commandFor(type,[id,...args]) {
 async function run(path,type,args) {
   if (!path || path === ':memory:' || !Object.hasOwn(arity,type) || !arity[type].includes(args.length)) throw new Error(usage);
   const create = type === 'init' || type === 'restore';
-  const readOnly = ['report','revisions','follow-ups','coverage','verify-coverage','verify','backup','compare-handoff','source-audit'].includes(type);
+  const readOnly = ['report','revisions','follow-ups','coverage','verify-coverage','verify','backup','compare-handoff','source-audit','list-studies','study-report'].includes(type);
   if (!create && !existsSync(path)) throw new Error('Workspace does not exist. Use init first.');
   let imported, command, savedCoverage;
   if (['restore','compare-handoff','advance-handoff'].includes(type)) {
@@ -88,12 +100,14 @@ async function run(path,type,args) {
       const applied = await prepareHandoffAdvance(ledger,imported,{localHead,incomingHead});
       if (applied.changed) db.prepare('UPDATE forecast_register_v2 SET body=? WHERE id=1').run(JSON.stringify(applied.ledger));
       result = {changed:applied.changed,addedEvents:applied.addedEvents,events:applied.ledger.events.length,head:applied.ledger.head};
-    } else if (type === 'source-audit') result = await sourceAudit(ledger,args[0]);
+    } else if (type === 'study-report') result = await studyScorecard(ledger,args[0],args[1]);
+    else if (type === 'source-audit') result = await sourceAudit(ledger,args[0]);
     else if (type === 'coverage') result = await coverageAudit(ledger,args[0]);
     else if (type === 'verify-coverage') result = await verifyCoverage(ledger,savedCoverage);
-    else if (['report','revisions','follow-ups'].includes(type)) {
+    else if (['report','revisions','follow-ups','list-studies'].includes(type)) {
       const audit = await report(ledger,args[0]);
-      if (type === 'revisions') result = {asOf:audit.asOf,revisions:audit.revisions};
+      if (type === 'list-studies') result = {asOf:audit.asOf,studies:audit.studies};
+      else if (type === 'revisions') result = {asOf:audit.asOf,revisions:audit.revisions};
       else result = type === 'report' ? audit : {asOf:audit.asOf,followUps:audit.followUps};
     }
     else if (type === 'backup' || type === 'verify' || type === 'init') {
