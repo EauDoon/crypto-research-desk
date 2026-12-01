@@ -2,10 +2,11 @@ import { $, element } from './app-utils.js';
 import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js';
 import { emptyLedger, appendEvent, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
 import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
+import { sourceAudit } from './forecast-sources.js';
 import { timestamp } from './packet-validate.js';
 import { MAX_JSON_INPUT_BYTES } from './packet-constants.js';
 
-let coverage = null, handoff = null, changes;
+let sources = null, coverage = null, handoff = null, changes;
 let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
 const field = (form, name) => $(form).elements.namedItem(name);
 const label = value => String(value).replaceAll('_', ' ');
@@ -202,6 +203,7 @@ function renderRecord() {
     const event = record.history.find(e => e.type === 'observe' && e.observationId === obs.id && e.horizon === h.horizon);
     const save = element('button', 'Download ' + obs.id.slice(0,12));
     save.type = 'button';
+    save.dataset.observation = h.horizon + ':' + obs.id;
     save.addEventListener('click', () => { void action(() => {
       download(ledger.events[event.seq - 1].command.capture, 'capture-' + obs.id + '.json');
       return 'Retained capture downloaded.';
@@ -291,6 +293,63 @@ function renderFollowUps() {
   inspectTask(rows.some(t => t.reviewSeq === selectedReview) ? selectedReview : null);
 }
 
+const sourceStatus = {
+  matched: 'Prices match', mismatch: 'Worksheet and tape disagree', conflicting_rows: 'Tape rows disagree',
+  no_target: 'No row for this target', missing_artifact: 'No source file retained',
+  unsupported_artifact: 'Unsupported source format', invalid_tape: 'Invalid quote tape',
+};
+
+function clearSources() {
+  sources = null;
+  $('source-results').hidden = true;
+  $('source-rows').replaceChildren();
+}
+
+function sourceAuditRow(row) {
+  const inspect = element('button', row.id + ' · ' + row.horizon);
+  inspect.type = 'button';
+  inspect.addEventListener('click', () => {
+    selected = row.id;
+    renderRecord();
+    const key = row.horizon + ':' + row.observationId;
+    if (!cutoff && !row.withdrawn) field('decide', 'observation').value = key;
+    const capture = [...$('captures').querySelectorAll('button[data-observation]')].find(button => button.dataset.observation === key);
+    capture?.focus();
+  });
+  const details = element('details');
+  details.append(element('summary', 'Source identity'), element('p', [row.symbol, row.venue, row.quoteCurrency, row.endAt].join(' · ')),
+    element('p', 'Register event ' + row.sequence + ' · ' + row.recordedAt), element('p', 'Source URL ' + row.sourceUrl),
+    element('p', 'Worksheet SHA-256 ' + row.observationId),
+    element('p', 'Source file SHA-256 ' + (row.sourceArtifactSha256 ?? '—')));
+  const use = row.withdrawn ? 'Withdrawn' : row.scoredSource ? 'Active · used for scoring' : 'Active · outside score';
+  const verdict = element('div', sourceStatus[row.status] ?? label(row.status));
+  if (row.scoredSource && row.status !== 'matched') verdict.prepend(element('strong', 'Score needs review'), element('br'));
+  const tape = element('div');
+  for (const m of row.matches) tape.append(element('div', 'Row ' + m.row + ' · ' + m.price));
+  if (!row.matches.length) tape.textContent = '—';
+  return [inspect, use, row.worksheetPrice, tape, verdict, details];
+}
+
+function showSourceRows() {
+  if (!sources) return;
+  const reviewOnly = $('source-review-only').checked;
+  const rows = reviewOnly ? sources.rows.filter(row => row.scoredSource && row.status !== 'matched') : sources.rows;
+  table('source-rows', reviewOnly ? 'Scored sources needing review' : 'Retained observations at the audit cutoff',
+    ['Inspect forecast and horizon', 'Evidence use', 'Worksheet price', 'Tape row and price', 'Readback', 'Provenance'],
+    rows.map(sourceAuditRow), reviewOnly ? 'No scored sources need review at this cutoff.' : 'No observations were retained by this cutoff.');
+}
+
+function showSources(result) {
+  sources = result;
+  const s = result.summary;
+  $('source-summary').textContent = 'Retained observations ' + s.observations + ' · Scored sources ' + s.scoredSources +
+    ' · Matched scored sources ' + s.matchedScoredSources + ' · Scored sources needing review ' + s.scoredSourcesNeedingReview;
+  $('source-prefix').textContent = 'Cutoff ' + result.asOf + ' · ' + result.eventCount + ' events · Register head ' + (result.head ?? 'empty');
+  showSourceRows();
+  $('source-limitation').textContent = result.limitation;
+  $('source-results').hidden = false;
+}
+
 function clearCoverage() {
   coverage = null;
   $('coverage-results').hidden = $('shared-model').hidden = true;
@@ -304,6 +363,7 @@ async function requireFreshLedger() {
   const saved = await load();
   if ((saved?.revision ?? 0) !== revision) {
     clearCoverage();
+    clearSources();
     throw new Error('The register changed in another tab. Choose Show latest, then reapply any historical cutoff.');
   }
 }
@@ -374,6 +434,7 @@ function showCoverage(result) {
 async function render() {
   if (handoff && (cutoff || revision !== handoff.revision || handoff.comparison.localHead !== ledger.head)) clearHandoff();
   clearCoverage();
+  clearSources();
   view = await report(ledger, cutoff || new Date().toISOString());
   $('summary').textContent = view.forecasts.length + ' forecast' + (view.forecasts.length === 1 ? '' : 's') + ' as of ' + view.asOf + '.';
   document.querySelectorAll('[data-current]').forEach(el => { el.hidden = Boolean(cutoff); });
@@ -520,6 +581,20 @@ click('latest', async () => {
   await render();
   return 'Viewing the latest local records.';
 });
+$('source-review-only').addEventListener('change', showSourceRows);
+click('run-sources', async () => {
+  clearSources();
+  const result = await sourceAudit(ledger, view.asOf);
+  await requireFreshLedger();
+  showSources(result);
+  return 'Source audit calculated for ' + result.asOf + '.';
+});
+click('export-sources', async () => {
+  await requireFreshLedger();
+  if (!sources) throw new Error('Run the source audit at the selected cutoff before exporting.');
+  download(JSON.stringify(sources), 'forecast-source-audit.json');
+  return 'Source audit downloaded.';
+});
 $('coverage-group').addEventListener('change', showCoverageCases);
 click('run-coverage', async () => {
   clearCoverage();
@@ -636,6 +711,10 @@ void action(async () => {
     changes.onmessage = event => {
       if (event.data !== revision) {
         clearCoverage();
+        if (sources) {
+          clearSources();
+          $('status').textContent = 'Another tab changed the register. Choose Show latest and run the source audit again.';
+        }
         if (handoff) {
           clearHandoff();
           $('status').textContent = 'Another tab changed the register. Choose Show latest and preview the handoff again.';
