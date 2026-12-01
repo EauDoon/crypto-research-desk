@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
 import { emptyLedger, appendEvent } from '../../web/forecast-ledger.js';
 import { syntheticHandoffArchives } from '../../examples/synthetic-handoff.mjs';
+import { syntheticSourceArchive } from '../../examples/synthetic-source-audit.mjs';
 import { syntheticSharedTargetArchive } from '../../examples/synthetic-shared-target.mjs';
 import { examplePacket } from '../../web/example.js';
 import { validationReceipt } from '../../web/packet-receipts.js';
@@ -651,4 +652,96 @@ test('concurrent handoff applies from the same reviewed head commit exactly one 
     await expect(page.getByRole('status')).toHaveText('Local register ready.');
     expect(JSON.parse(await download(page, 'Export full backup'))).toEqual(winner);
   } finally { await other.close(); }
+});
+
+test('read back a scored worksheet, correct it from retained bytes, and replay the source audit', async ({page,context,browser}) => {
+  test.setTimeout(90000);
+  const archive = await syntheticSourceArchive();
+  const [registration, incorrect, withdrawal, correction] = archive.events;
+  const prefix = {...archive, head:incorrect.hash, events:[registration,incorrect]};
+  const tape = Buffer.from(incorrect.command.artifact, 'base64');
+  const run = async tab => {
+    await tab.getByRole('button', {name:'Run source audit'}).click();
+    await expect(tab.locator('#source-results')).toBeVisible();
+  };
+  const asOf = async (tab, date) => {
+    await tab.getByLabel(/View as of/).fill(date);
+    await tab.getByRole('button', {name:'Apply cutoff'}).click();
+    await expect(tab.getByRole('status')).toContainText('Viewing historical records');
+    await expect(tab.locator('#source-results')).toBeHidden();
+    await run(tab);
+  };
+  await openRegister(page, final);
+  await restoreRegister(page, prefix);
+  await asOf(page, observed);
+  await expect(page.locator('#source-summary')).toContainText('Scored sources needing review 1');
+  const reviewOnly = page.getByLabel('Show only scored sources needing review');
+  await reviewOnly.check();
+  const mismatch = page.locator('#source-rows tbody tr').filter({hasText:'Score needs review'});
+  await expect(mismatch).toContainText('Worksheet and tape disagree');
+  await expect(mismatch.getByRole('cell', {name:'90', exact:true})).toBeVisible();
+  await expect(mismatch).toContainText('Row 2 · 110');
+  await expect(mismatch).toContainText('Row 3 · 110');
+  const earlyBytes = await download(page, 'Download source audit');
+  const early = JSON.parse(earlyBytes);
+  expect(early).toMatchObject({head:prefix.head,eventCount:2,rows:[{scoredSource:true,status:'mismatch',withdrawn:false}]});
+  await mismatch.getByText('Source identity').click();
+  await expect(mismatch).toContainText(early.rows[0].sourceArtifactSha256);
+  await mismatch.getByRole('button', {name:'demo-bear · 12h'}).click();
+  await expect(page.getByRole('button', {name:'Download ' + early.rows[0].observationId.slice(0,12),exact:true})).toBeFocused();
+  expect(await download(page, 'Download source ('+tape.length+' bytes)')).toEqual(tape);
+
+  const writer = await context.newPage();
+  try {
+    await openRegister(writer, withdrawal.at);
+    await run(writer);
+    await writer.locator('#source-rows button').click();
+    await writer.getByText('Resolve or withdraw evidence', {exact:true}).click();
+    await expect(writer.getByRole('combobox', {name:'Retained observation', exact:true})).toHaveValue('12h:'+early.rows[0].observationId);
+    await writer.getByRole('combobox', {name:'Decision', exact:true}).selectOption('withdraw');
+    await writer.getByLabel('Decision reason').fill(withdrawal.command.reason);
+    await writer.getByRole('button', {name:'Record decision'}).click();
+    await expect(writer.getByRole('status')).toHaveText('Evidence decision recorded.');
+    await expect(writer.locator('#source-results')).toBeHidden();
+    await expect(page.locator('#source-results')).toBeHidden();
+    await run(writer);
+    await expect(writer.locator('#source-summary')).toContainText('Scored sources 0');
+    await expect(writer.locator('#source-rows')).toContainText('Withdrawn');
+    await writer.clock.setFixedTime(new Date(correction.at));
+    await writer.getByText('Retain an observation', {exact:true}).click();
+    await writer.getByRole('combobox', {name:'Observation horizon',exact:true}).selectOption(correction.command.horizon);
+    await writer.getByLabel(/Completed capture JSON/).setInputFiles(jsonFile('correction.json', correction.command.capture));
+    await writer.getByLabel(/Source artifact/).setInputFiles({name:'demo-tape.json',mimeType:'application/json',buffer:tape});
+    await writer.getByRole('button', {name:'Retain capture'}).click();
+    await expect(writer.getByRole('status')).toHaveText('Observation retained.');
+  } finally { await writer.close(); }
+  await page.clock.setFixedTime(new Date(final));
+  await page.getByRole('button', {name:'Show latest'}).click();
+  const saved = await download(page, 'Export full backup');
+  expect(JSON.parse(saved)).toEqual(archive);
+  await asOf(page, '2026-08-20T23:00:00Z');
+  await expect(page.locator('#source-summary')).toContainText('Matched scored sources 1 · Scored sources needing review 0');
+  await expect(page.locator('#source-rows')).toContainText('No scored sources need review');
+  const completeExport = JSON.parse(await download(page, 'Download source audit'));
+  expect(completeExport.rows).toHaveLength(2);
+  await reviewOnly.uncheck();
+  await expect(page.locator('#source-rows tbody tr')).toHaveCount(2);
+  await expect(page.locator('#source-rows tbody tr').filter({hasText:'Withdrawn'})).toContainText('Worksheet and tape disagree');
+  await expect(page.locator('#source-rows tbody tr').filter({hasText:'used for scoring'})).toContainText('Prices match');
+  const after = JSON.parse(await download(page, 'Download source audit'));
+  expect(after).toMatchObject({head:archive.head,eventCount:4,rows:[{status:'mismatch',withdrawn:true,scoredSource:false},
+    {status:'matched',withdrawn:false,scoredSource:true,worksheetPrice:110}]});
+  await checkAccessibility(page);
+  await page.setViewportSize({width:320,height:700});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', {name:'Show latest'}).click();
+  expect(await download(page, 'Export full backup')).toEqual(saved);
+  const recovery = await browser.newContext({baseURL:page.url()});
+  try {
+    const restored = await recovery.newPage();
+    await openRegister(restored, final);
+    await restoreRegister(restored, JSON.parse(saved));
+    await asOf(restored, observed);
+    expect(await download(restored, 'Download source audit')).toEqual(earlyBytes);
+  } finally { await recovery.close(); }
 });

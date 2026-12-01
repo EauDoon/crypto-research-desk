@@ -142,6 +142,19 @@
           <p id="coverage-verdict" hidden></p>
         </details>
       </section>
+      <section aria-labelledby="source-heading">
+        <h2 id="source-heading">Source readback audit</h2>
+        <p>Check each retained worksheet price against its attached quote tape at the selected cutoff. The register matches the symbol, venue, quote currency and horizon-end instant. Source URLs stay offline.</p>
+        <button type="button" id="run-sources">Run source audit</button>
+        <div id="source-results" hidden>
+          <p id="source-summary"></p>
+          <p id="source-prefix"></p>
+          <label class="source-filter"><input type="checkbox" id="source-review-only"> Show only scored sources needing review</label>
+          <div id="source-rows"></div>
+          <p id="source-limitation"></p>
+          <button type="button" id="export-sources">Download source audit</button>
+        </div>
+      </section>
       <section aria-labelledby="backup-heading" data-current><h2 id="backup-heading">Backup and recovery</h2>
         <p>A backup includes the packets, retained capture text and decision history. Restore a verified backup into an empty register. Keep exported files on a trusted device.</p>
         <button type="button" id="backup">Export full backup</button>
