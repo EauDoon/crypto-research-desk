@@ -9,6 +9,7 @@ export const MAX_LEDGER_BYTES = 4 * 1024 * 1024;
 const encoder = new TextEncoder();
 const fields = {
   'plan-resolution': ['horizon','definition','primaryUrl','reserveUrl','deadline'],
+  'seal-trial': ['question','horizon','pairs'],
   'seal-study': ['question','horizon','members'],
   register: ['packet', 'receipt'], supersede: ['predecessorId','packet','receipt','reason'], observe: ['horizon', 'capture'],
   adjudicate: ['horizon', 'observationId', 'reason'], withdraw: ['horizon', 'observationId', 'reason'],
@@ -193,11 +194,44 @@ function sealStudy(forecasts,studies,command,at,seq) {
   studies.set(id,{id,question,horizon,kind,members:[...members],sealedAt:new Date(at).toISOString(),sealSeq:seq});
 }
 
-async function apply({forecasts,studies}, command, at, seq) {
+function trialTarget(forecast,horizon,at) {
+  guard(forecast && forecast.predecessorId === null,'Each trial role requires an existing original forecast.');
+  guard(inputsByReceipt(forecast.packet,forecast.receipt),'Trial inputs and review must be dated by the receipt.');
+  const spec = forecast.horizons.get(horizon)?.spec;
+  guard(spec && at < timestamp(spec.endAt),'Seal strictly before every trial target closes.');
+  const {symbol,venue,quoteCurrency} = forecast.packet.asset;
+  return {target:JSON.stringify([symbol,venue,quoteCurrency,timestamp(spec.endAt)]),kind:forecast.packet.kind,
+    ranges:JSON.stringify(spec.scenarios.map(s => [s.label,s.lower,s.upper]))};
+}
+
+function sealTrial(forecasts,trials,command,at,seq) {
+  const {id,question,horizon,pairs} = command;
+  guard(!trials.has(id),'Trial ID is already sealed.');
+  guard(bounded(question,2000) && Array.isArray(pairs) && pairs.length >= 1 && pairs.length <= 64,
+    'Supply a question of up to 2000 characters and 1–64 pairs.');
+  const members = new Set(), targets = new Set();
+  for (const pair of pairs) {
+    guard(exact(pair,['reference','challenger']),'Each pair needs exactly reference and challenger.');
+    const {reference,challenger} = pair;
+    guard(reference !== challenger && !members.has(reference) && !members.has(challenger),'A case can occupy only one trial role.');
+    const a = trialTarget(forecasts.get(reference),horizon,at);
+    const b = trialTarget(forecasts.get(challenger),horizon,at);
+    guard(a.target === b.target && a.ranges === b.ranges && a.kind === b.kind,
+      'Pair the same kind, instrument, venue, currency, target instant and scenario ranges.');
+    guard(!targets.has(a.target),'Each closing target can appear only once in a trial.');
+    members.add(reference);
+    members.add(challenger);
+    targets.add(a.target);
+  }
+  trials.set(id,{id,question,horizon,pairs:structuredClone(pairs),sealedAt:new Date(at).toISOString(),sealSeq:seq});
+}
+
+async function apply({forecasts,studies,trials}, command, at, seq) {
   const {type,id} = command ?? {};
   const optional = type === 'observe' && Object.hasOwn(command,'artifact') ? ['artifact'] : [];
   guard(Object.hasOwn(fields,type) && exact(command,['type','id',...fields[type],...optional]),'Unsupported operation or unexpected fields.');
   guard(typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(id),'Use a forecast ID of 1–64 letters, numbers, dots, underscores or hyphens.');
+  if (type === 'seal-trial') return sealTrial(forecasts,trials,command,at,seq);
   if (type === 'seal-study') return sealStudy(forecasts,studies,command,at,seq);
   let forecast = forecasts.get(id);
   const date = new Date(at).toISOString();
@@ -292,8 +326,8 @@ async function apply({forecasts,studies}, command, at, seq) {
 
 async function walk(ledger, now, cutoff=now) {
   checkEnvelope(ledger);
-  const state = {forecasts:new Map(),studies:new Map()};
-  const visible = {forecasts:new Map(),studies:new Map()};
+  const state = {forecasts:new Map(),studies:new Map(),trials:new Map()};
+  const visible = {forecasts:new Map(),studies:new Map(),trials:new Map()};
   let previous = null, lastAt = -Infinity;
   const filtered = ledger.events.some(e => timestamp(e?.at) > cutoff);
   for (const [index,event] of ledger.events.entries()) {
@@ -317,6 +351,8 @@ function handoffEntry({seq,at,command,hash}) {
   let detail;
   if (type === 'plan-resolution') {
     detail = [command.horizon,command.definition,command.primaryUrl,command.reserveUrl,command.deadline].filter(Boolean).join(' · ');
+  } else if (type === 'seal-trial') {
+    detail = [command.question,command.horizon,...command.pairs.map(p => p.reference+' (reference) / '+p.challenger+' (challenger)')].join(' · ');
   } else if (type === 'seal-study') {
     detail = [command.question,command.horizon,command.members.join(', ')].join(' · ');
   } else if (type === 'observe') {
@@ -420,6 +456,7 @@ export async function report(ledger, asOf=new Date().toISOString(), now=Date.now
   followUps.sort((a,b) => priority(a)-priority(b)
     || (timestamp(a.dueAt) ?? Number.MAX_SAFE_INTEGER)-(timestamp(b.dueAt) ?? Number.MAX_SAFE_INTEGER) || a.reviewSeq-b.reviewSeq);
   const studies = [...visible.studies.values()].map(s => ({...s,sealHash:ledger.events[s.sealSeq-1].hash}));
-  return {format:'crypto-research-audit.v2',researchOnly:true,asOf,forecasts,cohorts,followUps,revisions,studies,
+  const trials = [...visible.trials.values()].map(t => ({...t,sealHash:ledger.events[t.sealSeq-1].hash}));
+  return {format:'crypto-research-audit.v2',researchOnly:true,asOf,forecasts,cohorts,followUps,revisions,studies,...(trials.length ? {trials} : {}),
     limitation:'Times and authors are local declarations. Hashes detect damage, without authenticating custody or source content. Summaries describe scored horizons and show all missing cases.'};
 }

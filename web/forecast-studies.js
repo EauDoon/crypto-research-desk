@@ -30,3 +30,44 @@ export async function studyScorecard(ledger,id,asOf=new Date().toISOString(),now
       comparison:complete ? compareUniform(totalUnits,totalUnits,expected) : 'awaiting_outcomes'},
     limitation:'Each sealed member has equal weight. A mean requires every selected horizon to have a score. Each score uses the register’s selected worksheet. The source readback audit can still flag that worksheet for review. Uniform Brier is a fixed arithmetic reference for three categories. Sealing is local custody, not independent proof of timing, representative selection or forecasting skill.'};
 }
+
+function trialRole(forecast, horizon) {
+  const h = forecast.horizons.find(h => h.horizon === horizon);
+  return {id:forecast.id,packetSha256:forecast.packetSha256,state:h.state,observedPrice:h.observedPrice ?? null,
+    outcome:h.outcome ?? null,observationId:h.captureSha256 ?? null,observedBrier:h.state === 'scored' ? Math.round(h.brier*SCALE)/SCALE : null};
+}
+
+export async function trialScorecard(ledger,id,asOf=new Date().toISOString(),now=Date.now()) {
+  const snapshot = await report(ledger,asOf,now);
+  const trial = snapshot.trials?.find(t => t.id === id);
+  if (!trial) throw new Error('Trial is unknown at this cutoff.');
+  const forecasts = new Map(snapshot.forecasts.map(f => [f.id,f]));
+  const rows = [];
+  let totalUnits = 0, comparable = 0;
+  for (const pair of trial.pairs) {
+    const f = forecasts.get(pair.reference);
+    const reference = trialRole(f,trial.horizon), challenger = trialRole(forecasts.get(pair.challenger),trial.horizon);
+    const endAt = f.horizons.find(h => h.horizon === trial.horizon).endAt;
+    let status = 'awaiting_scores', deltaBrier = null;
+    if (reference.state === 'scored' && challenger.state === 'scored') {
+      status = 'price_mismatch';
+      if (reference.observedPrice === challenger.observedPrice) {
+        const units = Math.round(challenger.observedBrier*SCALE) - Math.round(reference.observedBrier*SCALE);
+        deltaBrier = units/SCALE;
+        totalUnits += units;
+        comparable++;
+        status = 'comparable';
+      }
+    }
+    rows.push({index:rows.length+1,symbol:f.symbol,venue:f.venue,quoteCurrency:f.quoteCurrency,endAt,
+      reference,challenger,status,deltaBrier});
+  }
+  const expected = rows.length, complete = expected === comparable;
+  let comparison = 'awaiting_pairs';
+  if (complete) comparison = totalUnits < 0 ? 'challenger_lower' : totalUnits > 0 ? 'reference_lower' : 'equal';
+  const events = ledger.events.filter(e => timestamp(e.at) <= timestamp(asOf));
+  return {format:'crypto-research-paired-trial.v1',asOf:new Date(timestamp(asOf)).toISOString(),head:events.at(-1).hash,
+    eventCount:events.length,trial,rows,summary:{expected,comparable,status:complete ? 'complete' : 'incomplete',
+      meanDeltaBrier:complete ? totalUnits/(expected*SCALE) : null,comparison},
+    limitation:'Delta is challenger minus reference Brier loss, equally weighted per predeclared target. Every pair requires two scored worksheets with the same numerical price. Use source readback to inspect either worksheet. The local trial cannot authenticate custody or establish forecasting skill.'};
+}

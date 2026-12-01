@@ -2,12 +2,12 @@ import { $, element } from './app-utils.js';
 import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js';
 import { emptyLedger, appendEvent, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
 import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
-import { studyScorecard } from './forecast-studies.js';
+import { studyScorecard, trialScorecard } from './forecast-studies.js';
 import { resolutionReport, sourceAudit } from './forecast-sources.js';
 import { timestamp } from './packet-validate.js';
 import { HORIZONS, MAX_JSON_INPUT_BYTES } from './packet-constants.js';
 
-let studyCard = null, sources = null, coverage = null, handoff = null, changes;
+let trialCard = null, studyCard = null, sources = null, coverage = null, handoff = null, changes;
 let resolutionStale = false;
 let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
 const field = (form, name) => $(form).elements.namedItem(name);
@@ -426,6 +426,94 @@ function showStudyCard(card) {
   $('study-results').hidden = false;
 }
 
+function draftTrialPairs() {
+  return [...$('trial-pairs').children].map(row => ({
+    reference:row.querySelector('[name=reference]').value, challenger:row.querySelector('[name=challenger]').value,
+  }));
+}
+
+function editTrialPairs(pairs = draftTrialPairs()) {
+  if (!pairs.length) pairs = [{reference:'',challenger:''}];
+  const horizon = field('seal-trial','horizon').value;
+  const now = Date.now();
+  const choices = view.forecasts.filter(f => !f.predecessorId).flatMap(f => {
+    const target = f.horizons.find(h => h.horizon === horizon);
+    return target && timestamp(target.endAt) > now ? [[f.id,[f.id,f.symbol,f.venue,f.quoteCurrency,target.endAt].join(' · ')]] : [];
+  });
+  $('trial-pairs').replaceChildren();
+  pairs.forEach((pair,index) => {
+    const row = element('fieldset');
+    row.append(element('legend','Pair ' + (index + 1)));
+    for (const role of ['reference','challenger']) {
+      const name = role === 'reference' ? 'Reference' : 'Challenger';
+      const label = element('label',name + ' forecast');
+      const input = element('select');
+      input.name = role;
+      input.required = true;
+      const id = pair[role];
+      selectOptions(input, [['','Choose a forecast'], ...choices]);
+      if (id && !choices.some(([key]) => key === id)) input.add(new Option(id + ' · unavailable at this horizon',id));
+      input.value = id;
+      label.append(input);
+      row.append(label);
+    }
+    const remove = element('button','Remove pair');
+    remove.type = 'button';
+    remove.disabled = pairs.length === 1;
+    remove.addEventListener('click', () => editTrialPairs(draftTrialPairs().filter((_,i) => i !== index)));
+    row.append(remove);
+    $('trial-pairs').append(row);
+  });
+  $('add-trial-pair').disabled = pairs.length >= 64;
+}
+
+function listTrials() {
+  const trials = view.trials ?? [];
+  selectOptions(field('inspect-trial','trial'), trials.map(t => [t.id, [t.id,t.horizon,t.question].join(' · ')]));
+  $('inspect-trial').hidden = !trials.length;
+  $('trials-empty').hidden = Boolean(trials.length);
+  if (!cutoff) editTrialPairs();
+}
+
+function clearTrialCard() {
+  trialCard = null;
+  $('trial-results').hidden = true;
+  $('trial-rows').replaceChildren();
+}
+
+function trialRoleCell(role) {
+  const cell = element('div');
+  const link = element('a',role.id);
+  link.href = '#record-heading';
+  link.addEventListener('click', () => { selected = role.id; renderRecord(); });
+  const evidence = element('details');
+  evidence.append(element('summary','Evidence identifiers'),element('p','Packet SHA-256 ' + role.packetSha256),
+    element('p','Observation SHA-256 ' + valueOrDash(role.observationId)));
+  cell.append(link,element('p',label(role.state) + ' · Price ' + valueOrDash(role.observedPrice) + ' · Brier ' + valueOrDash(role.observedBrier) +
+    ' · Outcome ' + valueOrDash(role.outcome)),evidence);
+  return cell;
+}
+
+function showTrialCard(card) {
+  const {trial,summary} = card;
+  trialCard = card;
+  const delta = value => value === null ? '—' : (value > 0 ? '+' : '') + String(value);
+  const states = {awaiting_scores:'Awaiting both scores',price_mismatch:'Observed prices differ',comparable:'Comparable'};
+  const results = {reference_lower:'Reference has lower mean loss',challenger_lower:'Challenger has lower mean loss',equal:'Equal mean loss'};
+  $('trial-title').textContent = trial.id + ' · ' + trial.horizon;
+  $('trial-question').textContent = trial.question;
+  $('trial-progress').textContent = (summary.status === 'complete' ? 'Complete' : 'Incomplete') + ' · Comparable pairs ' + summary.comparable + ' of ' + summary.expected;
+  $('trial-comparison').textContent = summary.meanDeltaBrier === null ? 'The mean difference awaits every pair at a common observed price.' :
+    'Mean Brier difference ' + delta(summary.meanDeltaBrier) + ' (challenger minus reference) · ' + results[summary.comparison] + '.';
+  table('trial-rows','Sealed pairs at the selected cutoff',['Pair','Target','Reference','Challenger','Comparison','Brier difference'],
+    card.rows.map(row => [row.index,[row.symbol,row.venue,row.quoteCurrency,row.endAt].join(' · '),trialRoleCell(row.reference),
+      trialRoleCell(row.challenger),states[row.status],delta(row.deltaBrier)]),'No sealed pairs.');
+  $('trial-prefix').textContent = 'Sealed ' + trial.sealedAt + ' · Event ' + trial.sealSeq + ' · Seal hash ' + trial.sealHash +
+    ' · Cutoff ' + card.asOf + ' · ' + card.eventCount + ' events · Register head ' + card.head;
+  $('trial-limitation').textContent = card.limitation;
+  $('trial-results').hidden = false;
+}
+
 const sourceStatus = {
   matched: 'Prices match', mismatch: 'Worksheet and tape disagree', conflicting_rows: 'Tape rows disagree',
   no_target: 'No row for this target', missing_artifact: 'No source file retained',
@@ -503,6 +591,7 @@ async function requireFreshLedger() {
     clearCoverage();
     clearSources();
     clearStudyCard();
+    clearTrialCard();
     throw new Error('The register changed in another tab. Choose Show latest, then reapply any historical cutoff.');
   }
 }
@@ -575,6 +664,7 @@ async function render() {
   clearCoverage();
   clearSources();
   clearStudyCard();
+  clearTrialCard();
   view = await report(ledger, cutoff || new Date().toISOString());
   $('summary').textContent = view.forecasts.length + ' forecast' + (view.forecasts.length === 1 ? '' : 's') + ' as of ' + view.asOf + '.';
   document.querySelectorAll('[data-current]').forEach(el => { el.hidden = Boolean(cutoff); });
@@ -593,6 +683,7 @@ async function render() {
   renderFollowUps();
   listPredecessors();
   listStudies();
+  listTrials();
   table('cohorts', 'Coverage of original registrations by cohort', ['Kind', 'Horizon', 'Scored / total', 'States', 'Mean Brier'],
     view.cohorts.map(c => [c.kind, c.horizon, c.scored + ' / ' + c.total,
       Object.entries(c.states).map(([k,n]) => label(k) + ' ' + n).join(', '), c.meanBrier?.toFixed(4)]), 'No cohorts at this cutoff.');
@@ -627,7 +718,7 @@ async function recordCommand(command) {
   if (cutoff) throw new Error('Show latest before recording an event.');
   const next = await appendEvent(ledger, command);
   await persist(next);
-  if (command.type !== 'seal-study') selected = command.id;
+  if (command.type !== 'seal-study' && command.type !== 'seal-trial') selected = command.id;
   await render();
 }
 
@@ -759,6 +850,47 @@ click('latest', async () => {
   field('filter', 'cutoff').value = '';
   await render();
   return 'Viewing the latest local records.';
+});
+selectOptions(field('seal-trial','horizon'), HORIZONS.map(h => [h.id,h.label]));
+field('seal-trial','horizon').addEventListener('change', () => editTrialPairs());
+$('add-trial-pair').addEventListener('click', () => editTrialPairs([...draftTrialPairs(),{reference:'',challenger:''}]));
+submit('load-trial', async () => {
+  const plan = parsePacket(await textFile(field('load-trial','plan').files[0],65536));
+  const exact = (obj,keys) => obj && typeof obj === 'object' && Object.keys(obj).length === keys.length && keys.every(k => Object.hasOwn(obj,k));
+  if (!exact(plan,['id','question','horizon','pairs']) || typeof plan.id !== 'string' || typeof plan.question !== 'string' ||
+      !HORIZONS.some(h => h.id === plan.horizon) || !Array.isArray(plan.pairs) || !plan.pairs.length || plan.pairs.length > 64 ||
+      !plan.pairs.every(pair => exact(pair,['reference','challenger']) && typeof pair.reference === 'string' && typeof pair.challenger === 'string')) {
+    throw new Error('Use a JSON plan with id, question, horizon and 1–64 pairs. Each pair names a reference and challenger.');
+  }
+  await requireFreshLedger();
+  for (const key of ['id','question','horizon']) field('seal-trial',key).value = plan[key];
+  editTrialPairs(plan.pairs);
+  return 'Trial plan loaded. Review the roles before sealing.';
+});
+submit('seal-trial', async () => {
+  await requireFreshLedger();
+  const val = key => field('seal-trial',key).value.trim();
+  const id = val('id');
+  await recordCommand({type:'seal-trial',id,question:val('question'),horizon:val('horizon'),pairs:draftTrialPairs()});
+  $('seal-trial').reset();
+  $('load-trial').reset();
+  editTrialPairs([]);
+  field('inspect-trial','trial').value = id;
+  return 'Paired trial sealed.';
+});
+field('inspect-trial','trial').addEventListener('change', clearTrialCard);
+submit('inspect-trial', async () => {
+  clearTrialCard();
+  const card = await trialScorecard(ledger,field('inspect-trial','trial').value,view.asOf);
+  await requireFreshLedger();
+  showTrialCard(card);
+  return 'Trial scorecard calculated for ' + card.asOf + '.';
+});
+click('export-trial', async () => {
+  await requireFreshLedger();
+  if (!trialCard) throw new Error('Inspect the trial at the selected cutoff before exporting.');
+  download(JSON.stringify(trialCard),'trial-' + trialCard.trial.id + '-scorecard.json');
+  return 'Trial scorecard downloaded.';
 });
 selectOptions(field('seal-study', 'horizon'), HORIZONS.map(h => [h.id,h.label]));
 field('seal-study', 'horizon').addEventListener('change', listStudyMembers);
@@ -924,6 +1056,10 @@ void action(async () => {
           if (view) showResolution();
         }
         clearCoverage();
+        if (trialCard) {
+          clearTrialCard();
+          $('status').textContent = 'Another tab changed the register. Choose Show latest and inspect the trial again.';
+        }
         if (studyCard) {
           clearStudyCard();
           $('status').textContent = 'Another tab changed the register. Choose Show latest and inspect the study again.';

@@ -207,6 +207,42 @@ The shared-price assumption applies only when the cases truly refer to one compa
 
 **Compatibility.** The 2.4 workbench exports `crypto-research-coverage.v2` reports and verifies both versions against the historical register. Use 2.4 or later to verify an export with shared-price witnesses. Existing SQLite databases, browser registers and backups require no migration. The research core remains version 1.1.0.
 
+## Compare a challenger against a reference forecast
+
+A cohort average can hide a difference in what two forecasts scored. In the opposing-forecast fixture, both original cases earned zero Brier loss. One worksheet reported 90, and the other reported 110 for the same closing instant. A paired trial records the intended comparisons while every enrolled target is still open.
+
+Choose a question, trial ID and horizon. For each distinct target, assign an original forecast to the **reference** role and another to the **challenger** role. Both cases must have been checked with all known inputs by their receipts. Within a pair, the instrument, venue, quote currency, packet kind, absolute closing time and ordered scenario labels and price bounds must match exactly. Target timestamps with different UTC offsets may name the same close. A trial accepts 1–64 pairs. Reusing a forecast or closing target, enrolling a successor, editing the sealed roster or sealing at the close is refused.
+
+Run a prospective rehearsal in Node 24 with a new SQLite file. Both the example register and the question use fictional data.
+
+```sh
+mkdir -p work
+node examples/synthetic-trial.mjs open-register > work/paired-open.json
+node examples/synthetic-trial.mjs plan > work/paired-plan.json
+node tools/forecast-register.mjs work/paired-open.sqlite restore work/paired-open.json
+node tools/forecast-register.mjs work/paired-open.sqlite seal-trial work/paired-plan.json
+node tools/forecast-register.mjs work/paired-open.sqlite list-trials
+node tools/forecast-register.mjs work/paired-open.sqlite trial-report closing-trial
+```
+
+A plan file has exactly `id`, `question`, `horizon` and `pairs`. Each pair has exactly `reference` and `challenger` case IDs. The named cases keep their own evidence, source-resolution rules and withdrawals. To work in the browser, restore the prospective backup into a fresh register, fill or import the trial plan, inspect the role assignments and seal. After observations arrive, inspect both prices, realized scenario labels, losses and observation receipts. The export captures the selected custody cutoff and the trial seal.
+
+The difference is **challenger Brier loss minus reference Brier loss**. Negative favors the challenger on that pair, positive favors the reference, and zero denotes equal loss. A pair needs two scored worksheets with equal numerical prices. Different prices remain an exception even when both fall into the same bucket. Mean difference gives each sealed pair one equal vote. All pairs must be comparable for the mean and direction to appear. The implementation compares integer loss units at the precision of the registered probabilities. Price equality uses parsed JavaScript Number values.
+
+### Reproduce a disagreement, correction and withdrawal
+
+```sh
+node examples/synthetic-trial.mjs > work/paired-history.json
+node tools/forecast-register.mjs work/paired-history.sqlite restore work/paired-history.json
+node tools/forecast-register.mjs work/paired-history.sqlite trial-report closing-trial 2026-08-20T21:15:00Z
+node tools/forecast-register.mjs work/paired-history.sqlite trial-report closing-trial 2026-08-20T22:00:00Z
+node tools/forecast-register.mjs work/paired-history.sqlite trial-report closing-trial 2026-08-20T23:00:00Z
+```
+
+At 21:15 each self-scored forecast has zero loss and their prices disagree. The trial withholds the comparison. At 22:00 both worksheets report 90. The reference has loss 0 and the challenger has loss 2, giving a difference of +2. At 23:00 withdrawal of the challenger's correction withholds the comparison again. Earlier exports reproduce from the event history.
+
+Worksheet agreement and these arithmetic differences describe this sealed roster. An operator can supply a mistaken price to both cases. The source readback audit inspects retained bytes for either worksheet. A trial does not authenticate a close, establish source independence, account for correlation across targets or support inference about future performance. Older v2 backups retain their hashes and scores. A backup containing a trial event requires workbench 2.9 or newer. The research core retains version 1.1.0.
+
 ## Seal a study before outcomes are known
 
 Use a fixed-cohort study when you want to record which forecasts will count before their selected horizons close. In **Set up a study**, choose an ID, a research question, one horizon and 1–128 distinct original case IDs from one packet kind. An original registration with a successor still refers to its own packet and observations. Successors cannot be enrolled as separate cases. The seal requires the date of each known input and risk review to be at or before its packet receipt. The local seal time must be strictly earlier than every selected target end.

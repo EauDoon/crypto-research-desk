@@ -167,6 +167,30 @@
           <button type="button" id="export-study">Download study scorecard</button>
         </div>
       </section>
+      <section aria-labelledby="trials-heading">
+        <h2 id="trials-heading">Paired forecast trials</h2>
+        <p>Seal reference and challenger forecasts before their targets close. Each pair must share the same instrument, venue, quote currency, closing instant and scenario ranges.</p>
+        <details data-current><summary>Set up a paired trial</summary>
+          <form id="load-trial"><label>Trial plan JSON (optional, up to 64 KiB)<input type="file" name="plan" accept=".json,application/json" required></label>
+            <button>Load trial plan</button></form>
+          <form id="seal-trial">
+            <label>Trial ID<input name="id" maxlength="64" required autocomplete="off"></label>
+            <label>Trial question<textarea name="question" maxlength="2000" required></textarea></label>
+            <label>Trial horizon<select name="horizon" required></select></label>
+            <div id="trial-pairs"></div>
+            <button type="button" id="add-trial-pair">Add pair</button><button>Seal paired trial</button>
+          </form>
+        </details>
+        <p id="trials-empty">No paired trials were sealed by this cutoff.</p>
+        <form id="inspect-trial" hidden><label>Sealed trial<select name="trial" required></select></label>
+          <button>Inspect trial scorecard</button></form>
+        <div id="trial-results" hidden>
+          <h3 id="trial-title"></h3><p id="trial-question"></p><p id="trial-progress"></p><p id="trial-comparison"></p>
+          <div id="trial-rows"></div>
+          <details><summary>Trial seal and cutoff</summary><p id="trial-prefix"></p></details>
+          <p id="trial-limitation"></p><button type="button" id="export-trial">Download trial scorecard</button>
+        </div>
+      </section>
       <section aria-labelledby="cohorts-heading"><h2 id="cohorts-heading">Cohort audit</h2>
         <p>Coverage and scores count original registrations by packet kind and horizon. Compare successor records under Forecast revisions. These observations do not establish forecasting skill.</p>
         <div id="cohorts"></div><button type="button" id="report">Download as-of report</button>

@@ -6,6 +6,10 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-01
+
+- Seal a paired forecast trial before any target closes. The browser and CLI retain reference and challenger roles, flag incompatible closing prices and report the average difference in Brier loss when every pair has comparable evidence.
+
 ## [2.8.0] - 2026-12-01
 
 - Set a case's price definition, primary source, optional reserve and evidence deadline while the horizon is open. Dated resolution records show which worksheet supplied the score, what other receipts were considered and whether the retained source file agrees.

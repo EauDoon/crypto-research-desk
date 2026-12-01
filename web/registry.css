@@ -34,13 +34,16 @@ table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th, td { text-align: left; vertical-align: top; padding: .5rem; border-bottom: 1px solid #d4dbd4; overflow-wrap: anywhere; }
 th { color: #315342; }
 caption { text-align: left; font-weight: 650; padding: .3rem 0; }
-#resolution-panel, #study-prefix, #study-question, #study-title, #source-prefix, #shared-summary, #coverage-verdict, #coverage-summary, #revision-view, #identity, #reviews, #follow-title, #follow-context { overflow-wrap: anywhere; }
+#trial-title, #trial-question, #trial-prefix, #resolution-panel, #study-prefix, #study-question, #study-title, #source-prefix, #shared-summary, #coverage-verdict, #coverage-summary, #revision-view, #identity, #reviews, #follow-title, #follow-context { overflow-wrap: anywhere; }
 #shared-model { border-top: 1px solid #c0c9c1; margin-top: 1rem; }
 #follow-detail { border-top: 1px solid #c0c9c1; padding-top: .35rem; }
 #follow-form { margin-top: 1rem; }
 #follow-queue button { text-align: left; overflow-wrap: anywhere; }
 #revision-pair button { margin: .25rem .5rem .25rem 0; }
 #follow-filter { width: 100%; }
+#trial-pairs { flex-basis: 100%; min-width: 0; }
+#trial-pairs fieldset { min-width: 0; display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: .5rem 0; }
+#trial-pairs label { flex: 1 1 14rem; min-width: 0; }
 #study-roster { flex-basis: 100%; margin: 0; min-width: 0; }
 #study-members { max-height: 18rem; overflow-y: auto; }
 #study-members label { min-height: 2.75rem; overflow-wrap: anywhere; }
