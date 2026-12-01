@@ -34,11 +34,11 @@ export async function syntheticStudyArchive() {
 }
 
 // A fresh fictional prefix lets an operator exercise the normal seal command now.
-async function openCandidates(now) {
+export async function openCandidates(now,members=syntheticStudyPlan.members) {
   const base = await syntheticSharedTargetArchive();
   const delta = now-time('10:00');
   let ledger = emptyLedger();
-  for (const [i,id] of syntheticStudyPlan.members.entries()) {
+  for (const [i,id] of members.entries()) {
     const original = base.events[i];
     const at = Date.parse(original.at)+delta;
     const packet = JSON.parse(JSON.stringify(original.command.packet,(_,value)=>

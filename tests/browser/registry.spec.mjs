@@ -3,6 +3,7 @@ import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
 import { emptyLedger, appendEvent } from '../../web/forecast-ledger.js';
 import { syntheticHandoffArchives } from '../../examples/synthetic-handoff.mjs';
 import { syntheticResolutionArchive } from '../../examples/synthetic-resolution.mjs';
+import { syntheticTrialArchive, syntheticTrialPlan } from '../../examples/synthetic-trial.mjs';
 import { syntheticStudyArchive, syntheticStudyPlan } from '../../examples/synthetic-study.mjs';
 import { syntheticSourceArchive } from '../../examples/synthetic-source-audit.mjs';
 import { syntheticSharedTargetArchive } from '../../examples/synthetic-shared-target.mjs';
@@ -971,5 +972,117 @@ test('seal a resolution rule, retain both tiers through the exclusive cutoff, wi
     await expect(target.locator('option[value="24h"]')).toHaveCount(0);
     await expect(target).toHaveValue('');
     expect(await download(restored,'Export full backup')).toEqual(saved);
+  } finally { await clean.close(); }
+});
+
+test('seal fixed paired roles, withhold unequal prices and reproduce the corrected signed difference', async ({page,context,browser}) => {
+  test.setTimeout(120000);
+  const archive = await syntheticTrialArchive();
+  const plan = syntheticTrialPlan;
+  const prefix = n => ({...archive,head:archive.events[n-1].hash,events:archive.events.slice(0,n)});
+  const inspect = async tab => {
+    await tab.getByRole('button',{name:'Inspect trial scorecard'}).click();
+    await expect(tab.locator('#trial-results')).toBeVisible();
+  };
+  const cutoff = async (tab,time) => {
+    await tab.getByLabel(/View as of/).fill('2026-08-20T'+time+':00Z');
+    await tab.getByRole('button',{name:'Apply cutoff'}).click();
+    await expect(tab.getByRole('status')).toContainText('Viewing historical records');
+    await expect(tab.locator('#trial-results')).toBeHidden();
+  };
+  await openRegister(page,archive.events[2].at);
+  await restoreRegister(page,prefix(2));
+  await page.getByText('Set up a paired trial',{exact:true}).click();
+  const importFile = page.getByLabel(/Trial plan JSON/);
+  await importFile.setInputFiles(jsonFile('broken.json','{"id":"first","id":"second"}'));
+  await page.getByRole('button',{name:'Load trial plan'}).click();
+  await expect(page.getByRole('alert')).toContainText(/duplicate/i);
+  await importFile.setInputFiles(jsonFile('plan.json',JSON.stringify(plan)));
+  await page.getByRole('button',{name:'Load trial plan'}).click();
+  await expect(page.getByRole('status')).toContainText('Review the roles before sealing');
+  await expect(page.getByLabel('Trial question')).toHaveValue(plan.question);
+  await page.getByRole('button',{name:'Add pair'}).click();
+  const extra = page.getByRole('group',{name:'Pair 2'});
+  await expect(extra).toBeVisible();
+  await extra.getByRole('button',{name:'Remove pair'}).click();
+  const challenger = page.getByRole('combobox',{name:'Challenger forecast',exact:true});
+  const reference = page.getByRole('combobox',{name:'Reference forecast',exact:true});
+  await expect(reference).toHaveValue('demo-bear');
+  await expect(challenger).toHaveValue('demo-bull');
+  await challenger.selectOption('demo-bear');
+  await page.getByRole('button',{name:'Seal paired trial'}).click();
+  await expect(page.getByRole('alert')).toContainText('only one trial role');
+  expect(JSON.parse(await download(page,'Export full backup'))).toEqual(prefix(2));
+  await challenger.selectOption('demo-bull');
+  await page.getByRole('button',{name:'Seal paired trial'}).click();
+  await expect(page.getByRole('status')).toHaveText('Paired trial sealed.');
+  expect(JSON.parse(await download(page,'Export full backup'))).toEqual(prefix(3));
+  await inspect(page);
+  await expect(page.locator('#trial-rows')).toContainText('Awaiting both scores');
+  await expect(page.locator('#trial-progress')).toContainText('Comparable pairs 0 of 1');
+  const writer = await context.newPage();
+  let complete;
+  try {
+    await openRegister(writer,final);
+    await previewHandoff(writer,prefix(7),'Incoming history extends this register');
+    await writer.getByRole('button',{name:'Apply reviewed extension'}).click();
+    await expect(writer.getByRole('status')).toContainText('Handoff applied.');
+    await expect(page.locator('#trial-results')).toBeHidden();
+    await page.getByRole('button',{name:'Inspect trial scorecard'}).click();
+    await expect(page.getByRole('alert')).toContainText('changed in another tab');
+    await page.getByRole('button',{name:'Show latest'}).click();
+    await cutoff(page,'09:59');
+    await expect(page.getByText('No paired trials were sealed by this cutoff.')).toBeVisible();
+    await expect(page.getByRole('button',{name:'Inspect trial scorecard'})).toBeHidden();
+    await expect(page.getByText('Set up a paired trial',{exact:true})).toBeHidden();
+    await cutoff(page,'21:15');
+    await inspect(page);
+    await expect(page.locator('#trial-rows')).toContainText('Observed prices differ');
+    await expect(page.locator('#trial-rows')).toContainText('Price 90 · Brier 0');
+    await expect(page.locator('#trial-rows')).toContainText('Price 110 · Brier 0');
+    expect(JSON.parse(await download(page,'Download trial scorecard'))).toMatchObject({
+      summary:{expected:1,comparable:0,meanDeltaBrier:null},rows:[{status:'price_mismatch',deltaBrier:null}]});
+    await cutoff(page,'22:00');
+    await inspect(page);
+    await expect(page.locator('#trial-comparison')).toContainText('Mean Brier difference +2 (challenger minus reference) · Reference has lower mean loss');
+    await page.locator('#trial-rows').getByRole('link',{name:'demo-bull'}).click();
+    await expect(page.locator('#forecast')).toHaveValue('demo-bull');
+    complete = await download(page,'Download trial scorecard');
+    const card = JSON.parse(complete);
+    expect(card).toMatchObject({eventCount:7,head:prefix(7).head,trial:{pairs:plan.pairs,sealHash:prefix(3).head},
+      summary:{comparable:1,meanDeltaBrier:2,comparison:'reference_lower'},rows:[{reference:{observedBrier:0},challenger:{observedBrier:2}}]});
+    const role = page.locator('#trial-rows td').filter({has:page.getByRole('link',{name:'demo-bull'})});
+    await expect(role).toContainText('Outcome Bear');
+    await role.getByText('Evidence identifiers').click();
+    await expect(role).toContainText(card.rows[0].challenger.observationId);
+    await checkAccessibility(page);
+    await page.setViewportSize({width:320,height:700});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const last = archive.events.at(-1);
+    await writer.clock.setFixedTime(new Date(last.at));
+    await writer.locator('#forecast').selectOption(last.command.id);
+    await writer.getByText('Resolve or withdraw evidence',{exact:true}).click();
+    await writer.getByRole('combobox',{name:'Retained observation',exact:true}).selectOption(last.command.horizon+':'+last.command.observationId);
+    await writer.getByRole('combobox',{name:'Decision',exact:true}).selectOption('withdraw');
+    await writer.getByLabel('Decision reason').fill(last.command.reason);
+    await writer.getByRole('button',{name:'Record decision'}).click();
+    await expect(writer.getByRole('status')).toHaveText('Evidence decision recorded.');
+    await expect(page.getByRole('button',{name:'Download trial scorecard'})).toBeHidden();
+  } finally { await writer.close(); }
+  await page.clock.setFixedTime(new Date(final));
+  await page.getByRole('button',{name:'Show latest'}).click();
+  await inspect(page);
+  expect(JSON.parse(await download(page,'Download trial scorecard'))).toMatchObject({head:archive.head,
+    summary:{comparable:0,status:'incomplete',meanDeltaBrier:null},rows:[{status:'awaiting_scores'}]});
+  const backup = await download(page,'Export full backup');
+  expect(JSON.parse(backup)).toEqual(archive);
+  const clean = await browser.newContext({baseURL:page.url()});
+  try {
+    const restored = await clean.newPage();
+    await openRegister(restored,final);
+    await restoreRegister(restored,JSON.parse(backup));
+    await cutoff(restored,'22:00');
+    await inspect(restored);
+    expect(await download(restored,'Download trial scorecard')).toEqual(complete);
   } finally { await clean.close(); }
 });
