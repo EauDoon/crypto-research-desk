@@ -1,11 +1,11 @@
 import { $, element } from './app-utils.js';
 import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js';
-import { emptyLedger, appendEvent, verifyLedger, report } from './forecast-ledger.js';
+import { emptyLedger, appendEvent, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
 import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
 import { timestamp } from './packet-validate.js';
 import { MAX_JSON_INPUT_BYTES } from './packet-constants.js';
 
-let coverage = null, changes;
+let coverage = null, handoff = null, changes;
 let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
 const field = (form, name) => $(form).elements.namedItem(name);
 const label = value => String(value).replaceAll('_', ' ');
@@ -42,14 +42,14 @@ async function refreshStored() {
 
 // All asynchronous hashing and validation finish before starting the transaction.
 // IndexedDB serializes competing writes; the revision read and put are atomic.
-function persist(next) {
+function persist(next, expectedHead = ledger.head) {
   return new Promise((resolve, reject) => {
     let stale = false;
     const transaction = db.transaction('journal', 'readwrite');
     const store = transaction.objectStore('journal');
     const current = store.get('current');
     current.onsuccess = () => {
-      if ((current.result?.revision ?? 0) !== revision) {
+      if ((current.result?.revision ?? 0) !== revision || (current.result?.ledger?.head ?? null) !== expectedHead) {
         stale = true;
         transaction.abort();
       } else {
@@ -372,6 +372,7 @@ function showCoverage(result) {
 }
 
 async function render() {
+  if (handoff && (cutoff || revision !== handoff.revision || handoff.comparison.localHead !== ledger.head)) clearHandoff();
   clearCoverage();
   view = await report(ledger, cutoff || new Date().toISOString());
   $('summary').textContent = view.forecasts.length + ' forecast' + (view.forecasts.length === 1 ? '' : 's') + ' as of ' + view.asOf + '.';
@@ -552,6 +553,72 @@ click('backup', async () => {
   download(JSON.stringify(ledger), 'forecast-register-backup.json');
   return 'Full local register backup downloaded.';
 });
+function clearHandoff() {
+  handoff = null;
+  $('handoff-preview').hidden = $('apply-handoff').hidden = true;
+  for (const id of ['handoff-relation', 'handoff-instruction', 'handoff-positions', 'handoff-local', 'handoff-incoming']) $(id).replaceChildren();
+}
+
+const relationText = {
+  extension: ['Incoming history extends this register', 'Applying will retain every local event and add the incoming events shown below.'],
+  identical: ['Identical histories', 'This register already contains the entire incoming history.'],
+  incoming_behind: ['Incoming history is behind', 'This register already includes all incoming events and has additional local events.'],
+  diverged: ['Histories have diverged', 'Both registers contain events after their common history. Keep both backups for separate review.'],
+};
+
+function renderHandoff(c) {
+  const [heading, detail] = relationText[c.relation];
+  $('handoff-relation').textContent = heading;
+  $('handoff-instruction').textContent = detail;
+  table('handoff-positions', 'Verified history boundaries', ['History', 'Events', 'Head digest'],
+    [['Common history', c.commonEvents, c.commonHead ?? 'Empty history'], ['Local register', c.localEvents, c.localHead ?? 'Empty history'],
+      ['Incoming handoff', c.incomingEvents, c.incomingHead ?? 'Empty history']], '');
+  for (const [id, title, tail] of [['handoff-local', 'Local events after common history', c.localTail],
+    ['handoff-incoming', 'Incoming events after common history', c.incomingTail]]) {
+    table(id, title, ['Sequence', 'Recorded at', 'Action', 'Forecast', 'Detail', 'Event digest'],
+      tail.map(e => [e.seq, e.at, e.type, e.id, e.detail, e.hash]), title + ': none.');
+  }
+  $('handoff-preview').hidden = false;
+  $('apply-handoff').hidden = c.relation !== 'extension';
+}
+
+const incomingFile = field('handoff', 'incoming');
+incomingFile.addEventListener('input', clearHandoff);
+incomingFile.addEventListener('change', clearHandoff);
+submit('handoff', async () => {
+  clearHandoff();
+  if (cutoff) throw new Error('Choose Show latest before comparing a handoff.');
+  const file = incomingFile.files[0];
+  const incoming = parseLedger(await textFile(file, 4 * 1024 * 1024));
+  const comparison = await compareHandoff(ledger, incoming);
+  await requireFreshLedger();
+  if (incomingFile.files[0] !== file) throw new Error('The incoming file changed. Preview it again.');
+  handoff = {file, incoming, comparison, revision};
+  renderHandoff(comparison);
+  return 'Handoff comparison verified.';
+});
+click('apply-handoff', async () => {
+  const reviewed = handoff;
+  if (!reviewed || cutoff || reviewed.revision !== revision || reviewed.file !== incomingFile.files[0] ||
+      reviewed.comparison.relation !== 'extension') {
+    clearHandoff();
+    throw new Error('Preview an extension against the latest register before applying.');
+  }
+  // Apply the in-memory verified snapshot; never reopen the selected file here.
+  const {localHead, incomingHead} = reviewed.comparison;
+  try {
+    await requireFreshLedger();
+    const next = await prepareHandoffAdvance(ledger, reviewed.incoming, {localHead, incomingHead});
+    if (reviewed !== handoff || reviewed.file !== incomingFile.files[0]) throw new Error('The handoff changed. Preview it again.');
+    if (next.changed) await persist(next.ledger, localHead);
+    clearHandoff();
+    await render();
+    return 'Handoff applied. Added ' + next.addedEvents + ' events.';
+  } catch (err) {
+    clearHandoff();
+    throw err;
+  }
+});
 submit('restore', async () => {
   if (cutoff || ledger.events.length) throw new Error('Restore requires an empty register in the latest view.');
   const next = parseLedger(await textFile(field('restore', 'bundle').files[0], 4 * 1024 * 1024));
@@ -566,7 +633,15 @@ void action(async () => {
   db = await openDatabase();
   if (typeof BroadcastChannel === 'function') {
     changes = new BroadcastChannel('crypto-research-forecast-register-changes');
-    changes.onmessage = event => { if (event.data !== revision) clearCoverage(); };
+    changes.onmessage = event => {
+      if (event.data !== revision) {
+        clearCoverage();
+        if (handoff) {
+          clearHandoff();
+          $('status').textContent = 'Another tab changed the register. Choose Show latest and preview the handoff again.';
+        }
+      }
+    };
   }
   await refreshStored();
   await render();
