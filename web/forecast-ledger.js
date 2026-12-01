@@ -246,6 +246,58 @@ async function walk(ledger, now, cutoff=now) {
 }
 export async function verifyLedger(ledger, now=Date.now()) { await walk(ledger,now); return true; }
 
+function handoffEntry({seq,at,command,hash}) {
+  const {type,id} = command;
+  let detail;
+  if (type === 'observe') {
+    const capture = JSON.parse(command.capture);
+    detail = [command.horizon,capture.price,capture.quoteCurrency,capture.venue,capture.sourceUrl].join(' · ');
+  } else if (type === 'register' || type === 'supersede') {
+    const {symbol,venue,quoteCurrency} = command.packet.asset;
+    detail = [symbol,quoteCurrency,venue,command.predecessorId,command.reason].filter(Boolean).join(' · ');
+  } else if (type === 'review') {
+    detail = [command.reviewer,command.lesson,command.followUp].join(' · ');
+  } else {
+    detail = [command.reviewSeq,command.actor,command.owner,command.dueAt,command.horizon,
+      command.observationId,command.reason,command.note].filter(Boolean).join(' · ');
+  }
+  return {seq,at,type,id,detail,hash};
+}
+
+// Both complete histories must replay, including any tail we will decline to apply.
+export async function compareHandoff(local, incoming, now=Date.now()) {
+  await Promise.all([verifyLedger(local,now),verifyLedger(incoming,now)]);
+  const localEvents = local.events.length, incomingEvents = incoming.events.length;
+  let commonEvents = 0;
+  while (commonEvents < Math.min(localEvents,incomingEvents) &&
+    local.events[commonEvents].hash === incoming.events[commonEvents].hash) commonEvents++;
+  let relation = 'diverged';
+  if (commonEvents === localEvents) relation = commonEvents === incomingEvents ? 'identical' : 'extension';
+  else if (commonEvents === incomingEvents) relation = 'incoming_behind';
+
+  const tail = events => events.slice(commonEvents).map(handoffEntry);
+  return {relation,localHead:local.head,incomingHead:incoming.head,localEvents,incomingEvents,commonEvents,
+    commonHead:commonEvents ? local.events[commonEvents-1].hash : null,
+    localTail:tail(local.events),incomingTail:tail(incoming.events)};
+}
+
+export async function prepareHandoffAdvance(local, incoming, reviewed, now=Date.now()) {
+  const comparison = await compareHandoff(local,incoming,now);
+  guard(reviewed?.incomingHead === incoming.head,'Incoming head differs from the reviewed backup. Compare again.');
+  if (comparison.relation === 'identical') {
+    // An immediate retry after success sees the incoming head already applied.
+    guard(reviewed.localHead === null || local.events.some(e => e.hash === reviewed.localHead),
+      'Reviewed local head is absent from this history. Compare again.');
+    return {ledger:local,changed:false,addedEvents:0};
+  }
+  guard(reviewed.localHead === local.head,'Local head changed after review. Compare again.');
+  guard(comparison.relation === 'extension','Only a verified extension can advance this register. Comparison: ' + comparison.relation + '.');
+  // A valid handoff may express the envelope or event fields in a different JSON
+  // key order. Keep the recipient's original event representations in its prefix.
+  const suffix = incoming.events.slice(comparison.commonEvents);
+  return {ledger:{...local,head:incoming.head,events:[...local.events,...suffix]},changed:true,addedEvents:suffix.length};
+}
+
 export async function appendEvent(ledger, command, now=Date.now()) {
   const forecasts = await walk(ledger,now);
   const seq = ledger.events.length + 1;
