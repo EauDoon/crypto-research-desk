@@ -160,6 +160,49 @@ The shared-price assumption applies only when the cases truly refer to one compa
 
 **Compatibility.** The 2.4 workbench exports `crypto-research-coverage.v2` reports and verifies both versions against the historical register. Use 2.4 or later to verify an export with shared-price witnesses. Existing SQLite databases, browser registers and backups require no migration. The research core remains version 1.1.0.
 
+## Check a worksheet price against its source
+
+A worksheet supplies the observation used to score a forecast. A retained file can have a valid checksum even when someone copied the wrong price. Choose **Run source audit** in the register or use the SQLite command below to check that transcription at a chosen cutoff. The audit covers every retained observation in the visible register, including successor forecasts and withdrawn observations. The summary counts only the specific worksheets actually supplying a score. Multiple agreeing observations may exist for the same horizon. To triage exceptions, show only scored sources needing review. The exported audit includes every observed worksheet at the cutoff, including rows hidden by the filter.
+
+For a machine-readable check, retain the original local file as the source artifact when recording an observation. The supported interchange format is a UTF-8 JSON object with exactly two fields, `format` and `observations`. Its format identifier is `crypto-research-quote-tape.v1`. Each row uses these five fields:
+
+```json
+{
+  "format": "crypto-research-quote-tape.v1",
+  "observations": [
+    {"symbol":"DEMO","venue":"Fictional reference venue","quoteCurrency":"USD","observedAt":"2026-08-20T17:00:00-04:00","price":110}
+  ]
+}
+```
+
+The register retains up to 64 KiB per source file. A tape can contain zero to 128 rows. Supply nonblank identity strings of up to 120 characters, a real timestamp with an explicit offset and a numeric price between zero and one trillion inclusive. Every row must validate. Prices use the register's JavaScript Number representation. The JSON reader rejects a literal when converting it to a Number and back would change its decimal value. Equivalent decimal spellings, such as 90 and 9e1, compare equally. Precision lost before the tape was written cannot be recovered. Match the symbol, venue and quote currency exactly, and compare the observation time to the registered close as an absolute instant. The audit lists **one-based source row numbers** and all matching prices. Repeated equal prices agree. Different matching prices withhold a verdict on the transcription, even if one equals the worksheet.
+
+| Result | What the operator can inspect |
+| --- | --- |
+| Matched or mismatch | Compare the recorded price with the retained rows and their numbers. |
+| Conflicting rows | The tape gives multiple prices for the same target. Inspect the source before recording a decision. |
+| No target | The tape is valid, but no row matches the complete instrument, venue, quote and instant. |
+| Missing or unsupported artifact | Review the worksheet or original file manually. Unstructured notes, images and unrelated JSON formats remain available for download. |
+| Invalid tape | An object-shaped JSON input could not be read safely or a declared tape failed validation. A malformed row invalidates the whole tape. |
+
+The audit includes the original worksheet and source SHA-256 values. Open the case to inspect and download the retained files. If a correction is warranted, withdraw the incorrect observation with a reason, then record a corrected worksheet with its source artifact. The audit itself makes no changes. Its cutoff uses the time events entered local custody, including withdrawals and adjudications.
+
+### Reproduce a transcription correction
+
+```sh
+mkdir -p work/readback
+node examples/synthetic-source-audit.mjs tape > work/readback/source.json
+node examples/synthetic-source-audit.mjs > work/readback/register.json
+node tools/forecast-register.mjs work/readback/desk.sqlite restore work/readback/register.json
+node tools/forecast-register.mjs work/readback/desk.sqlite source-audit 2026-08-20T22:00:00Z
+node tools/forecast-register.mjs work/readback/desk.sqlite source-audit 2026-08-20T22:30:00Z
+node tools/forecast-register.mjs work/readback/desk.sqlite source-audit 2026-08-20T23:00:00Z
+```
+
+At 22:00 UTC the worksheet used for scoring says 90. On the source tape, the 90 belongs to another fictional venue. Rows 2 and 3 identify the registered close and both say 110. At 22:30 the withdrawal removes the worksheet from scoring. By 23:00 the corrected worksheet agrees with 110. The withdrawn discrepancy remains visible. Export the audit at any cutoff and reproduce its JSON by restoring the same backup in an empty workspace and running the same cutoff.
+
+**Compatibility and limits.** Version 2.6 adds a derived report, `crypto-research-source-audit.v1`. Existing SQLite databases, register backups and coverage reports retain their formats. Missing source files on older observations appear explicitly. Quote tapes are local evidence supplied by the operator. A match establishes consistency between those supplied bytes and a worksheet. Authorship, source capture time, market accuracy and price definitions require separate evidence. Converting a source to a tape introduces a transcription step of its own.
+
 ## Receive a returned register
 
 A researcher may hand a copy to a colleague and later receive new observations or decisions. In the latest view of the Forecast register, choose the incoming backup and compare it with the current register. Inspect the last common event, both heads and the entries unique to each side. Observation entries show the horizon, price, currency, venue and source. Both copies must pass full event, receipt and chronology validation before these results appear.

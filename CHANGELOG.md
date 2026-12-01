@@ -6,6 +6,10 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-01
+
+- Read back the prices in retained local quote tapes at a chosen cutoff. The forecast register and CLI list matching source rows, discrepancies and unavailable evidence, and identify the worksheets actually used in scores. Historical views preserve the evidence before and after a correction.
+
 ## [2.5.0] - 2026-12-01
 
 - Compare a returned offline backup with an active register. Inspect the common history and the observations or decisions unique to each copy. Apply a reviewed continuation atomically in the browser or SQLite. Older copies and diverging histories remain available for inspection.
