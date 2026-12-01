@@ -160,6 +160,47 @@ The shared-price assumption applies only when the cases truly refer to one compa
 
 **Compatibility.** The 2.4 workbench exports `crypto-research-coverage.v2` reports and verifies both versions against the historical register. Use 2.4 or later to verify an export with shared-price witnesses. Existing SQLite databases, browser registers and backups require no migration. The research core remains version 1.1.0.
 
+## Seal a study before outcomes are known
+
+Use a fixed-cohort study when you want to record which forecasts will count before their selected horizons close. In **Set up a study**, choose an ID, a research question, one horizon and 1–128 distinct original case IDs from one packet kind. An original registration with a successor still refers to its own packet and observations. Successors cannot be enrolled as separate cases. The seal requires the date of each known input and risk review to be at or before its packet receipt. The local seal time must be strictly earlier than every selected target end.
+
+The register records the question, roster order, horizon and local custody time in one immutable event. To inspect the result, choose the study and **Inspect study scorecard**. The seal sequence and hash identify the plan. The report also identifies the event prefix at the selected cutoff. Each member keeps its packet hash, target end and outcome state. A scored row includes the selected observation hash, price, category and loss. Subsequent registrations cannot enter the roster. Later evidence can change the status and scores of enrolled cases.
+
+### Seal a fresh fictional study
+
+These commands use Node 24 and a fresh directory. The open-register example creates two synthetic registrations dated relative to the current clock, so their 12-hour targets are still open when the seal command runs. The plan is plain JSON with exactly four fields: `id`, `question`, `horizon` and `members` (an ordered array of case IDs).
+
+```sh
+mkdir -p work/studies
+node examples/synthetic-study.mjs open-register > work/studies/open.json
+node examples/synthetic-study.mjs plan > work/studies/plan.json
+node tools/forecast-register.mjs work/studies/open.sqlite restore work/studies/open.json
+node tools/forecast-register.mjs work/studies/open.sqlite seal-study work/studies/plan.json
+node tools/forecast-register.mjs work/studies/open.sqlite list-studies
+node tools/forecast-register.mjs work/studies/open.sqlite study-report closing-pair
+```
+
+Both members initially appear as pending. Applying the same plan again refuses the duplicate study ID and preserves the original seal.
+
+### Replay completion and withdrawal
+
+```sh
+node examples/synthetic-study.mjs > work/studies/finished.json
+node tools/forecast-register.mjs work/studies/history.sqlite restore work/studies/finished.json
+node tools/forecast-register.mjs work/studies/history.sqlite list-studies 2026-08-20T09:59:00Z
+node tools/forecast-register.mjs work/studies/history.sqlite study-report closing-pair 2026-08-20T21:15:00Z
+node tools/forecast-register.mjs work/studies/history.sqlite study-report closing-pair 2026-08-20T22:00:00Z
+node tools/forecast-register.mjs work/studies/history.sqlite study-report closing-pair 2026-08-20T23:00:00Z
+```
+
+The study first appears at 10:00 UTC. At 21:15, one of two cases has a score and the mean is withheld. At 22:00 the two Brier losses are zero and two, giving mean one. A subsequently registered third forecast also scored zero. Including it would give a mean of 2/3 across the register, while the two-member study stays at one. At 23:00 a withdrawal leaves one member unresolved, and the study mean becomes null again. Replaying 22:00 still returns the earlier complete scorecard. Restore the full backup in an empty workspace to reproduce the same historical export.
+
+**Score rule.** Every enrolled case carries equal weight. Pending horizons have yet to close. Unresolved horizons have closed and lack a settled score, including when active prices are disputed. The report publishes a mean only when all members are scored. It sums multiclass Brier losses in integer units of 10⁻⁸, then divides by the fixed count. It compares the unrounded total against the three-category uniform reference of 2/3, including exact equality.
+
+Complete means every member has a register score. A selected worksheet can still disagree with its retained source. Use **Run source audit** at the same cutoff to check the evidence. The fixed roster records the operator’s selection locally; it cannot establish that the sample is representative, that all proposed studies were reported, or that the seal time was independently authenticated. A study can share members with other studies.
+
+**Compatibility.** The 2.7 workbench reads existing databases and backups. Older histories show no sealed studies. A backup carrying a study seal requires 2.7 or later for replay. Existing coverage exports from earlier history still verify against their matching prefixes. The research core remains at 1.1.0.
+
 ## Check a worksheet price against its source
 
 A worksheet supplies the observation used to score a forecast. A retained file can have a valid checksum even when someone copied the wrong price. Choose **Run source audit** in the register or use the SQLite command below to check that transcription at a chosen cutoff. The audit covers every retained observation in the visible register, including successor forecasts and withdrawn observations. The summary counts only the specific worksheets actually supplying a score. Multiple agreeing observations may exist for the same horizon. To triage exceptions, show only scored sources needing review. The exported audit includes every observed worksheet at the cutoff, including rows hidden by the filter.
