@@ -6,6 +6,10 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-01
+
+- Compare a returned offline backup with an active register. Inspect the common history and the observations or decisions unique to each copy. Apply a reviewed continuation atomically in the browser or SQLite. Older copies and diverging histories remain available for inspection.
+
 ## [2.4.0] - 2026-11-30
 
 - The forecast register and CLI now show the mean losses attainable when several cases share one closing price. Each target lists its cases, settled prices and endpoint witnesses. A disagreement between settled prices withholds the shared result. Historical exports from the 2.3 workbench still verify.

@@ -145,6 +145,18 @@
       <section aria-labelledby="backup-heading" data-current><h2 id="backup-heading">Backup and recovery</h2>
         <p>A backup includes the packets, retained capture text and decision history. Restore a verified backup into an empty register. Keep exported files on a trusted device.</p>
         <button type="button" id="backup">Export full backup</button>
+        <h3>Compare a handoff</h3>
+        <p>Choose a register backup to check both event histories. You can advance this register when its entire history is the beginning of the incoming one. The preview shows every remaining event before you apply it.</p>
+        <form id="handoff"><label>Incoming handoff JSON (up to 4 MiB)<input type="file" name="incoming" accept=".json,application/json" required></label><button>Preview handoff</button></form>
+        <div id="handoff-preview" hidden>
+          <h4 id="handoff-relation"></h4>
+          <p id="handoff-instruction"></p>
+          <div id="handoff-positions"></div>
+          <div id="handoff-local"></div>
+          <div id="handoff-incoming"></div>
+          <button type="button" id="apply-handoff" hidden>Apply reviewed extension</button>
+        </div>
+        <h3>Restore an empty register</h3>
         <form id="restore"><label>Register backup JSON (up to 4 MiB)<input type="file" name="bundle" accept=".json,application/json" required></label><button>Restore backup</button></form>
       </section>
     </div>
