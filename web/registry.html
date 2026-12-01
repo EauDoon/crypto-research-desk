@@ -111,6 +111,35 @@
         <h3>Retrospectives</h3><div id="reviews"></div>
         <details><summary>Event history</summary><div id="history"></div></details>
       </section>
+      <section aria-labelledby="studies-heading">
+        <h2 id="studies-heading">Prospective studies</h2>
+        <p>Seal a question, horizon and roster before any member’s target closes. Every member stays in the denominator. The study reports a mean Brier score once every member has a scored outcome.</p>
+        <details data-current><summary>Set up a study</summary>
+          <form id="seal-study">
+            <label>Study ID<input name="id" maxlength="64" required autocomplete="off"></label>
+            <label>Study question<textarea name="question" maxlength="2000" required></textarea></label>
+            <label>Study horizon<select name="horizon" required></select></label>
+            <fieldset id="study-roster"><legend>Original forecasts to include</legend>
+              <p>Choose 1–128 cases of the same packet kind. Sealing fixes these choices.</p>
+              <div id="study-members"></div>
+            </fieldset>
+            <button>Seal study</button>
+          </form>
+        </details>
+        <p id="studies-empty">No studies were sealed by this cutoff.</p>
+        <form id="inspect-study" hidden>
+          <label>Sealed study<select name="study" required></select></label>
+          <button>Inspect study scorecard</button>
+        </form>
+        <div id="study-results" hidden>
+          <h3 id="study-title"></h3><p id="study-question"></p>
+          <p id="study-progress"></p><p id="study-scores"></p>
+          <div id="study-rows"></div>
+          <details><summary>Seal and cutoff details</summary><p id="study-prefix"></p></details>
+          <p id="study-limitation"></p>
+          <button type="button" id="export-study">Download study scorecard</button>
+        </div>
+      </section>
       <section aria-labelledby="cohorts-heading"><h2 id="cohorts-heading">Cohort audit</h2>
         <p>Coverage and scores count original registrations by packet kind and horizon. Compare successor records under Forecast revisions. These observations do not establish forecasting skill.</p>
         <div id="cohorts"></div><button type="button" id="report">Download as-of report</button>
