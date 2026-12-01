@@ -160,6 +160,47 @@ The shared-price assumption applies only when the cases truly refer to one compa
 
 **Compatibility.** The 2.4 workbench exports `crypto-research-coverage.v2` reports and verifies both versions against the historical register. Use 2.4 or later to verify an export with shared-price witnesses. Existing SQLite databases, browser registers and backups require no migration. The research core remains version 1.1.0.
 
+## Receive a returned register
+
+A researcher may hand a copy to a colleague and later receive new observations or decisions. In the latest view of the Forecast register, choose the incoming backup and compare it with the current register. Inspect the last common event, both heads and the entries unique to each side. Observation entries show the horizon, price, currency, venue and source. Both copies must pass full event, receipt and chronology validation before these results appear.
+
+| Comparison | What to do |
+| --- | --- |
+| Extension | The incoming file includes every local event in sequence and adds a suffix. Inspect the new entries, then apply the reviewed extension. |
+| Identical | The register already contains the entire handoff. A retry against the same incoming head makes no write. |
+| Incoming behind | Keep the local copy. The comparison lists the local entries missing from the older backup. |
+| Diverged | Keep both copies. Inspect the entries on each side after the common head. Restore either into a separate empty workspace for a full audit. |
+
+### Reproduce the handoff
+
+These commands use Node 24, a fresh directory and `jq`. The synthetic continuation has two observations after two original registrations. The fork uses the same IDs, command types and custody times, with different prices.
+
+```sh
+mkdir -p work/handoff
+node examples/synthetic-handoff.mjs prefix > work/handoff/prefix.json
+node examples/synthetic-handoff.mjs continuation > work/handoff/incoming.json
+node examples/synthetic-handoff.mjs fork > work/handoff/fork.json
+node tools/forecast-register.mjs work/handoff/desk.sqlite restore work/handoff/prefix.json
+node tools/forecast-register.mjs work/handoff/desk.sqlite compare-handoff work/handoff/incoming.json > work/handoff/preview.json
+cat work/handoff/preview.json
+```
+
+After reviewing the two new events, supply both hashes from that comparison. An empty head uses the literal `empty`.
+
+```sh
+local_head=$(jq -r '.localHead // "empty"' work/handoff/preview.json)
+incoming_head=$(jq -r '.incomingHead // "empty"' work/handoff/preview.json)
+node tools/forecast-register.mjs work/handoff/desk.sqlite advance-handoff work/handoff/incoming.json "$local_head" "$incoming_head"
+node tools/forecast-register.mjs work/handoff/desk.sqlite compare-handoff work/handoff/fork.json
+node tools/forecast-register.mjs work/handoff/desk.sqlite verify-coverage tests/fixtures/shared-target-coverage-v1.json
+```
+
+The advance returns two added events. Repeating the same command returns zero. The fork comparison identifies two common registrations and shows prices 90 and 110 on the local side, 91 and 111 on the incoming side. Neither branch can overwrite the other. A change to the local or incoming head requires a fresh comparison before a write. SQLite serializes the check and update. Browser tabs also check the storage revision in the write transaction.
+
+**History and compatibility.** The 2.5 workbench reads existing databases and v2 register backups. It retains original custody timestamps, event hashes, source bytes and the existing research core 1.1.0. A verified extension can introduce previously unseen events at or before a saved report's cutoff, including the same instant as the prior last event. In that case the old report correctly fails verification against the extended register. Retain the original backup to reproduce that earlier view. Reports whose historical prefix stays intact still verify, including v1 coverage exports.
+
+The comparison establishes consistency between the supplied histories. A holder can rewrite a whole register and its hashes. This workflow cannot establish who produced a backup, authenticate the supplied observations or combine independent edits. It runs locally. Only the existing latest-view restore into an empty workspace initializes a separate copy without first comparing its history.
+
 ## Acceptance ledger
 
 In 1.12 the operator collected individual packet, receipt and worksheet files and ran a one-shot score. The register adds the following workflow. Existing validation and scoring formulas are reused.

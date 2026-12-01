@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
 import { emptyLedger, appendEvent } from '../../web/forecast-ledger.js';
+import { syntheticHandoffArchives } from '../../examples/synthetic-handoff.mjs';
 import { syntheticSharedTargetArchive } from '../../examples/synthetic-shared-target.mjs';
 import { examplePacket } from '../../web/example.js';
 import { validationReceipt } from '../../web/packet-receipts.js';
@@ -520,4 +521,107 @@ test('shared-target model moves from free prices to an anchor and conflicting ev
     await expect(restored.locator('#coverage-verdict')).toBeHidden();
     await checkAccessibility(restored);
   } finally { await recovered.close(); }
+});
+
+async function restoreRegister(page, ledger) {
+  await page.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('backup.json', JSON.stringify(ledger)));
+  await page.getByRole('button', { name:'Restore backup' }).click();
+  await expect(page.getByRole('status')).toHaveText('Backup verified and restored.');
+}
+
+async function previewHandoff(page, incoming, heading) {
+  await page.getByLabel(/Incoming handoff JSON/).setInputFiles(jsonFile('incoming.json', JSON.stringify(incoming)));
+  await page.getByRole('button', { name:'Preview handoff' }).click();
+  await expect(page.locator('#handoff-relation')).toHaveText(heading);
+}
+
+test('review the exact handoff, apply a continuation once, retain both sides of a fork and recover', async ({page, browser}) => {
+  test.setTimeout(90000);
+  const {prefix, continuation, fork} = await syntheticHandoffArchives();
+  await openRegister(page, final);
+  await restoreRegister(page, prefix);
+  await previewHandoff(page, continuation, 'Incoming history extends this register');
+  await expect(page.locator('#handoff-positions')).toContainText(prefix.head);
+  await expect(page.locator('#handoff-positions')).toContainText(continuation.head);
+  await expect(page.locator('#handoff-incoming tbody tr')).toHaveCount(2);
+  await expect(page.locator('#handoff-incoming')).toContainText(continuation.events[2].hash);
+  await expect(page.locator('#handoff-local')).toContainText('none');
+  const invalid = structuredClone(continuation);
+  invalid.events.at(-1).command.capture += ' ';
+  await page.getByLabel(/Incoming handoff JSON/).setInputFiles(jsonFile('invalid.json', JSON.stringify(invalid)));
+  await expect(page.locator('#apply-handoff')).toBeHidden();
+  await page.getByRole('button', { name:'Preview handoff' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('#handoff-preview')).toBeHidden();
+  await previewHandoff(page, continuation, 'Incoming history extends this register');
+  await page.getByLabel(/View as of/).fill(observed);
+  await page.getByRole('button', { name:'Apply cutoff' }).click();
+  await expect(page.getByRole('status')).toContainText('Viewing historical records');
+  await expect(page.locator('#handoff-preview')).toBeHidden();
+  await page.getByRole('button', { name:'Show latest' }).click();
+  await expect(page.getByRole('status')).toContainText('Viewing the latest');
+  await expect(page.locator('#apply-handoff')).toBeHidden();
+  await previewHandoff(page, continuation, 'Incoming history extends this register');
+  await page.getByRole('button', { name:'Apply reviewed extension' }).click();
+  await expect(page.getByRole('status')).toHaveText('Handoff applied. Added 2 events.');
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Local register ready.');
+  const backup = await download(page, 'Export full backup');
+  expect(JSON.parse(backup)).toEqual(continuation);
+
+  await previewHandoff(page, continuation, 'Identical histories');
+  await expect(page.locator('#apply-handoff')).toBeHidden();
+  await previewHandoff(page, prefix, 'Incoming history is behind');
+  await expect(page.locator('#handoff-local tbody tr')).toHaveCount(2);
+  await expect(page.locator('#apply-handoff')).toBeHidden();
+  await previewHandoff(page, fork, 'Histories have diverged');
+  await expect(page.locator('#handoff-positions')).toContainText(prefix.head);
+  await expect(page.locator('#handoff-local')).toContainText(continuation.events[3].hash);
+  await expect(page.locator('#handoff-local')).toContainText('110 · USD');
+  await expect(page.locator('#handoff-incoming')).toContainText('111 · USD');
+  await expect(page.locator('#handoff-incoming')).toContainText(fork.events[3].hash);
+  await expect(page.locator('#apply-handoff')).toBeHidden();
+  await checkAccessibility(page);
+  await page.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('fork.json', JSON.stringify(fork)));
+  await page.getByRole('button', { name:'Restore backup' }).click();
+  await expect(page.getByRole('alert')).toContainText('empty register');
+  expect(await download(page, 'Export full backup')).toEqual(backup);
+  const clean = await browser.newContext({baseURL:page.url()});
+  try {
+    const recovered = await clean.newPage();
+    await openRegister(recovered, final);
+    await restoreRegister(recovered, JSON.parse(backup));
+    await recovered.getByLabel(/View as of/).fill(observed);
+    await recovered.getByRole('button', { name:'Apply cutoff' }).click();
+    await expect(recovered.getByRole('status')).toContainText('Viewing historical records');
+    await recovered.getByRole('button', { name:'Run coverage audit' }).click();
+    await expect(recovered.locator('#coverage-results')).toBeVisible();
+    const snapshot = JSON.parse(await download(recovered, 'Download coverage audit'));
+    expect(snapshot.head).toBe(prefix.head);
+    expect(snapshot.eventCount).toBe(2);
+    expect(snapshot.groups.find(g => g.horizon === '12h')).toMatchObject({eligible:2,scored:0,missing:2});
+  } finally { await clean.close(); }
+});
+
+test('a competing tab invalidates the reviewed handoff and its own continuation wins intact', async ({page,context}) => {
+  const {prefix, continuation, fork} = await syntheticHandoffArchives();
+  await openRegister(page, final);
+  await restoreRegister(page, prefix);
+  await previewHandoff(page, continuation, 'Incoming history extends this register');
+  const sibling = await context.newPage();
+  try {
+    await openRegister(sibling, final);
+    await previewHandoff(sibling, fork, 'Incoming history extends this register');
+    await sibling.getByRole('button', { name:'Apply reviewed extension' }).click();
+    await expect(sibling.getByRole('status')).toHaveText('Handoff applied. Added 2 events.');
+    await expect(page.locator('#handoff-preview')).toBeHidden();
+    await expect(page.getByRole('status')).toContainText('Another tab changed the register');
+    await page.getByRole('button', { name:'Preview handoff' }).click();
+    await expect(page.getByRole('alert')).toContainText('changed in another tab');
+    await page.getByRole('button', { name:'Show latest' }).click();
+    await expect(page.getByRole('status')).toContainText('Viewing the latest');
+    await previewHandoff(page, continuation, 'Histories have diverged');
+    await expect(page.locator('#apply-handoff')).toBeHidden();
+    expect(JSON.parse(await download(page, 'Export full backup'))).toEqual(fork);
+  } finally { await sibling.close(); }
 });
