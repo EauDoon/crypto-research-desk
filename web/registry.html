@@ -71,6 +71,21 @@
           <label>Selected forecast<select id="forecast"></select></label></div>
         <p id="identity"></p>
         <div id="horizons"></div>
+        <div id="resolution-panel" hidden>
+          <h3>Outcome resolution plans</h3>
+          <label>Inspect planned horizon<select id="resolution-horizon"></select></label>
+          <p id="resolution-stale" hidden>Another tab changed this register. Choose Show latest and reapply your cutoff to inspect the rule.</p>
+          <div id="resolution-detail">
+            <p id="resolution-definition"></p><p id="resolution-sources"></p>
+            <p id="resolution-timing"></p><p id="resolution-result"></p>
+            <p id="resolution-price-note" hidden>The final price comes from the selected worksheet. Its retained source file may show a different price.</p>
+            <div id="resolution-candidates"></div>
+            <details><summary>Plan receipt</summary><p id="resolution-receipt"></p></details>
+            <button type="button" id="check-resolution-source" hidden>Check selected source file</button>
+            <p id="resolution-readback" hidden></p>
+            <button type="button" id="export-resolution">Download resolution record</button>
+          </div>
+        </div>
         <div id="revision-view" hidden>
           <h3>Forecast revisions</h3>
           <p id="family"></p>
@@ -81,6 +96,18 @@
         </div>
         <div id="captures"></div>
         <div data-current id="workflow">
+          <details id="resolution-setup"><summary>Set an outcome resolution plan</summary>
+            <p>Before the horizon closes, define the terminal price and the exact source URLs. The register uses observations recorded before the exclusive deadline. The primary source takes precedence, and the reserve supplies the price when no eligible primary observation remains.</p>
+            <p id="plan-stale" hidden>Another tab changed this register. Choose Show latest before sealing a plan.</p>
+            <form id="plan-resolution">
+              <label>Plan horizon<select name="horizon" required></select></label>
+              <label>Terminal price definition<textarea name="definition" maxlength="2000" required></textarea></label>
+              <label>Primary source URL<input type="url" name="primaryUrl" required></label>
+              <label>Reserve source URL (optional)<input type="url" name="reserveUrl"></label>
+              <label>Exclusive receipt deadline (timestamp with offset)<input name="deadline" placeholder="YYYY-MM-DDThh:mm:ssZ" required></label>
+              <button>Seal resolution plan</button>
+            </form>
+          </details>
           <details><summary>Retain an observation</summary>
             <p>Use an exact horizon-end capture from the registered venue and quote currency. Download a worksheet and complete the capture time, price and public source URL. The register keeps the UTF-8 JSON text. Attach a local source artifact to retain its original bytes and digest. The source URL is supplied metadata.</p>
             <form id="observe">
@@ -94,7 +121,7 @@
           <details><summary>Resolve or withdraw evidence</summary>
             <form id="decide">
               <label>Retained observation<select name="observation" required></select></label>
-              <label>Decision<select name="action"><option value="adjudicate">Select observation for scoring</option><option value="withdraw">Withdraw observation</option></select></label>
+              <label>Decision<select name="action" required><option value="adjudicate">Select observation for scoring</option><option value="withdraw">Withdraw observation</option></select></label>
               <label>Decision reason<textarea name="reason" required></textarea></label>
               <button>Record decision</button>
             </form>
