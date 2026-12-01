@@ -8,6 +8,7 @@ const FORMAT = 'crypto-research-register.v2';
 export const MAX_LEDGER_BYTES = 4 * 1024 * 1024;
 const encoder = new TextEncoder();
 const fields = {
+  'plan-resolution': ['horizon','definition','primaryUrl','reserveUrl','deadline'],
   'seal-study': ['question','horizon','members'],
   register: ['packet', 'receipt'], supersede: ['predecessorId','packet','receipt','reason'], observe: ['horizon', 'capture'],
   adjudicate: ['horizon', 'observationId', 'reason'], withdraw: ['horizon', 'observationId', 'reason'],
@@ -31,16 +32,46 @@ function checkEnvelope(ledger) {
   guard(ledger.head === (ledger.events.at(-1)?.hash ?? null),'Register head mismatch.');
 }
 
+function projectResolution(h, cutoff) {
+  const plan = h.plan;
+  const deadline = timestamp(plan.deadline);
+  const candidates = [];
+  for (const o of h.observations.values()) {
+    const tier = o.sourceUrl === plan.primaryUrl ? 'primary' : o.sourceUrl === plan.reserveUrl ? 'reserve' : null;
+    let disposition = 'eligible';
+    if (o.withdrawn) disposition = 'withdrawn';
+    else if (tier === null) disposition = 'unlisted';
+    else if (timestamp(o.recordedAt) >= deadline) disposition = 'late';
+    candidates.push({id:o.id,sourceUrl:o.sourceUrl,price:o.price,recordedAt:o.recordedAt,tier,disposition});
+  }
+  const base = {...plan,tier:null,selectedId:null,candidates};
+  if (cutoff < timestamp(h.spec.endAt)) return {...base,status:'before_target'};
+  if (cutoff < deadline) return {...base,status:'collecting'};
+  for (const tier of ['primary','reserve']) {
+    const eligible = candidates.filter(c => c.tier === tier && c.disposition === 'eligible');
+    if (eligible.length === 0) continue;
+    const first = eligible[0];
+    if (eligible.some(c => c.price !== first.price)) return {...base,tier,status:'conflicting'};
+    return {...base,tier,status:'resolved',selectedId:first.id};
+  }
+  return {...base,status:'no_eligible_source'};
+}
+
 function horizonResult(forecast, h, cutoff) {
-  const observations = [...h.observations.values()].map(o => ({...o,selected:o.id === h.choice}));
+  const resolution = h.plan ? projectResolution(h,cutoff) : null;
+  const choice = resolution ? resolution.selectedId : h.choice;
+  const observations = [...h.observations.values()].map(o => ({...o,selected:o.id === choice}));
   const base = {horizon:h.spec.id, endAt:h.spec.endAt, observations};
+  if (resolution) base.resolution = resolution;
   const end = timestamp(h.spec.endAt);
   if (forecast.registered >= end || timestamp(forecast.receipt.checkedAt) >= end) return {...base,state:'late_registration'};
   if (cutoff < end) return {...base,state:'not_matured'};
+  if (resolution?.status === 'collecting') return {...base,state:'resolution_pending'};
+  if (resolution?.status === 'conflicting') return {...base,state:'disputed'};
   const available = observations.filter(o => !o.withdrawn);
-  if (!available.length) return {...base,state:'observation_unavailable'};
+  if (!available.length || resolution?.status === 'no_eligible_source') return {...base,state:'observation_unavailable'};
   const selected = available.find(o => o.selected) ?? available[0];
-  if (!h.choice && available.some(o => o.price !== selected.price)) return {...base,state:'disputed'};
+  if (!choice && available.some(o => o.price !== selected.price)) return {...base,state:'disputed'};
   const {scenarios} = h.spec;
   const index = scenarios.findIndex(s => selected.price >= s.lower && (s.upper === null || selected.price < s.upper));
   guard(index >= 0,'Observation is outside the registered scenario ranges.');
@@ -203,7 +234,19 @@ async function apply({forecasts,studies}, command, at, seq) {
       const h = forecast.horizons.get(command.horizon);
       guard(h,'Unknown horizon.');
       history.horizon = command.horizon;
-      if (type === 'observe') {
+      if (type === 'plan-resolution') {
+        const {definition,primaryUrl,reserveUrl,deadline} = command;
+        const end = timestamp(h.spec.endAt), deadlineAt = timestamp(deadline);
+        guard(!h.plan, 'This horizon already has a resolution plan.');
+        guard(at < end, 'Plan resolution strictly before the horizon closes.');
+        guard(inputsByReceipt(forecast.packet,forecast.receipt),'Forecast inputs and review must be dated by the receipt.');
+        guard(bounded(definition,2000),'Supply a price definition of up to 2000 characters.');
+        guard(safeSourceUrl(primaryUrl) !== null && (reserveUrl === null ||
+          (safeSourceUrl(reserveUrl) !== null && reserveUrl !== primaryUrl)), 'Supply a valid primary HTTPS URL and a distinct reserve URL or null.');
+        guard(deadlineAt !== null && deadlineAt > end, 'Use a custody deadline strictly after the target with an explicit offset.');
+        h.plan = {definition,primaryUrl,reserveUrl,deadline:new Date(deadlineAt).toISOString(),plannedAt:date,planSeq:seq};
+        Object.assign(history,h.plan);
+      } else if (type === 'observe') {
         guard(typeof command.capture === 'string' && encoder.encode(command.capture).length <= 16384,'Capture exceeds 16 KiB.');
         const row = parsePacket(command.capture);
         guard(exact(row,['symbol','quoteCurrency','venue','observedAt','capturedAt','price','sourceUrl']), 'Supply exactly the seven capture fields.');
@@ -235,6 +278,7 @@ async function apply({forecasts,studies}, command, at, seq) {
           o.withdrawn = true;
           h.choice = null;
         } else {
+          guard(!h.plan,'Planned horizons select evidence using the recorded resolution plan.');
           const prices = new Set([...h.observations.values()].filter(item=>!item.withdrawn).map(item=>item.price));
           guard(prices.size > 1 && h.choice !== o.id,'Adjudication needs competing prices and a new choice.');
           h.choice = o.id;
@@ -271,7 +315,9 @@ export async function verifyLedger(ledger, now=Date.now()) { await walk(ledger,n
 function handoffEntry({seq,at,command,hash}) {
   const {type,id} = command;
   let detail;
-  if (type === 'seal-study') {
+  if (type === 'plan-resolution') {
+    detail = [command.horizon,command.definition,command.primaryUrl,command.reserveUrl,command.deadline].filter(Boolean).join(' · ');
+  } else if (type === 'seal-study') {
     detail = [command.question,command.horizon,command.members.join(', ')].join(' · ');
   } else if (type === 'observe') {
     const capture = JSON.parse(command.capture);
