@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
 import { emptyLedger, appendEvent } from '../../web/forecast-ledger.js';
 import { syntheticHandoffArchives } from '../../examples/synthetic-handoff.mjs';
+import { syntheticResolutionArchive } from '../../examples/synthetic-resolution.mjs';
 import { syntheticStudyArchive, syntheticStudyPlan } from '../../examples/synthetic-study.mjs';
 import { syntheticSourceArchive } from '../../examples/synthetic-source-audit.mjs';
 import { syntheticSharedTargetArchive } from '../../examples/synthetic-shared-target.mjs';
@@ -850,5 +851,125 @@ test('seal a prospective roster, inspect its complete score, then replay it afte
     await cutoff(restored,at('22:00'));
     await inspect(restored);
     expect(await download(restored,'Download study scorecard')).toEqual(complete);
+  } finally { await clean.close(); }
+});
+
+test('seal a resolution rule, retain both tiers through the exclusive cutoff, withdraw and recover', async ({page,context,browser}) => {
+  test.setTimeout(90000);
+  const archive = await syntheticResolutionArchive();
+  const planEvent = archive.events.find(e => e.command.type === 'plan-resolution');
+  const plan = planEvent.command;
+  const prefix = n => ({...archive, head:archive.events[n-1].hash, events:archive.events.slice(0,n)});
+  const cutoff = async (tab,time) => {
+    await tab.getByLabel(/View as of/).fill('2026-08-20T'+time+':00Z');
+    await tab.getByRole('button',{name:'Apply cutoff'}).click();
+    await expect(tab.getByRole('status')).toContainText('Viewing historical records');
+  };
+  const result = page.locator('#resolution-result');
+  await openRegister(page,planEvent.at);
+  await restoreRegister(page,prefix(planEvent.seq-1));
+  await expect(page.locator('#resolution-panel')).toBeHidden();
+  await page.getByText('Set an outcome resolution plan',{exact:true}).click();
+  await page.getByRole('combobox',{name:'Plan horizon',exact:true}).selectOption(plan.horizon);
+  await page.getByLabel('Terminal price definition').fill(plan.definition);
+  await page.getByLabel('Primary source URL').fill(plan.primaryUrl);
+  await page.getByLabel(/Reserve source URL/).fill(plan.reserveUrl);
+  const deadline = page.getByLabel(/Exclusive receipt deadline/);
+  await deadline.fill('2026-08-20T20:59:00Z');
+  const seal = page.getByRole('button',{name:'Seal resolution plan'});
+  await seal.click();
+  await expect(page.getByRole('alert')).toContainText(/deadline/i);
+  expect(JSON.parse(await download(page,'Export full backup'))).toEqual(prefix(planEvent.seq-1));
+  await deadline.fill(plan.deadline);
+  await seal.click();
+  await expect(page.getByRole('status')).toHaveText('Resolution plan sealed.');
+  await expect(result).toContainText('Before target close');
+  await expect(page.locator('#resolution-definition')).toContainText(plan.definition);
+  await expect(page.locator('#resolution-timing')).toContainText('Exclusive receipt deadline');
+  await expect(page.getByRole('combobox',{name:'Plan horizon',exact:true}).locator('option[value="12h"]')).toHaveCount(0);
+  const receipt = JSON.parse(await download(page,'Download resolution record'));
+  expect(receipt).toMatchObject({id:plan.id,horizon:plan.horizon,planHash:planEvent.hash,resolution:{planSeq:planEvent.seq}});
+  expect(JSON.parse(await download(page,'Export full backup'))).toEqual(prefix(planEvent.seq));
+
+  await page.getByText('Retain an observation',{exact:true}).click();
+  const observations = archive.events.filter(e => e.command.type === 'observe');
+  for (const e of observations) {
+    await page.clock.setFixedTime(new Date(e.at));
+    await page.getByRole('combobox',{name:'Observation horizon',exact:true}).selectOption(plan.horizon);
+    await page.getByLabel(/Completed capture JSON/).setInputFiles(jsonFile('capture.json',e.command.capture));
+    if (e.command.artifact) await page.getByLabel(/Source artifact/).setInputFiles({
+      name:'retained.bin',mimeType:'application/octet-stream',buffer:Buffer.from(e.command.artifact,'base64')});
+    await page.getByRole('button',{name:'Retain capture'}).click();
+    await expect(page.getByRole('status')).toHaveText('Observation retained.');
+    if (Date.parse(e.at) < Date.parse(plan.deadline)) {
+      await expect(result).toContainText('Collecting observations');
+      await expect(result).toContainText('No final price');
+    }
+  }
+  await expect(result).toContainText('Selected primary source '+plan.primaryUrl+' · Final price 94');
+  await expect(page.locator('#resolution-price-note')).toContainText('retained source file may show a different price');
+  const rows = page.locator('#resolution-candidates tbody tr');
+  await expect(rows.filter({hasText:'late'}).getByRole('cell',{name:'110',exact:true})).toBeVisible();
+  await expect(rows.filter({hasText:'eligible · selected'}).getByRole('cell',{name:'94',exact:true})).toBeVisible();
+  await page.getByText('Plan receipt',{exact:true}).click();
+  await expect(page.locator('#resolution-receipt')).toContainText(planEvent.hash);
+  await page.getByRole('button',{name:'Check selected source file'}).click();
+  await expect(page.locator('#resolution-readback')).toContainText('Worksheet and tape disagree · Score source needs review · Tape row 1 price 95');
+  const before = await download(page,'Download resolution record');
+  expect(JSON.parse(before)).toMatchObject({state:'scored',observedPrice:94,resolution:{status:'resolved',tier:'primary'},selectedSourceReadback:{status:'mismatch',needsReview:true}});
+  await checkAccessibility(page);
+  await page.setViewportSize({width:320,height:700});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  const writer = await context.newPage();
+  try {
+    const e = archive.events.find(event => event.command.type === 'withdraw');
+    await openRegister(writer,e.at);
+    await writer.getByText('Resolve or withdraw evidence',{exact:true}).click();
+    await writer.getByRole('combobox',{name:'Retained observation',exact:true}).selectOption(plan.horizon+':'+e.command.observationId);
+    const decision = writer.getByRole('combobox',{name:'Decision',exact:true});
+    await expect(decision.locator('option[value=adjudicate]')).toHaveCount(0);
+    await decision.selectOption('withdraw');
+    await writer.getByLabel('Decision reason').fill(e.command.reason);
+    await writer.getByRole('button',{name:'Record decision'}).click();
+    await expect(writer.getByRole('status')).toHaveText('Evidence decision recorded.');
+    await expect(page.locator('#resolution-stale')).toBeVisible();
+    await expect(page.getByRole('button',{name:'Download resolution record'})).toBeHidden();
+    await page.getByRole('button',{name:'Download as-of report'}).click();
+    await expect(page.getByRole('alert')).toContainText('changed in another tab');
+  } finally { await writer.close(); }
+  await page.clock.setFixedTime(new Date(final));
+  await page.getByRole('button',{name:'Show latest'}).click();
+  await expect(result).toContainText('Selected reserve source '+plan.reserveUrl+' · Final price 106');
+  await expect(page.locator('#resolution-setup')).toBeHidden();
+  await page.getByRole('button',{name:'Check selected source file'}).click();
+  await expect(page.locator('#resolution-readback')).toContainText('Unsupported source format · Score source needs review');
+  await expect(rows.filter({hasText:'withdrawn'}).getByRole('cell',{name:'94',exact:true})).toBeVisible();
+  const saved = await download(page,'Export full backup');
+  expect(JSON.parse(saved)).toEqual(archive);
+  const clean = await browser.newContext({baseURL:page.url()});
+  try {
+    const restored = await clean.newPage();
+    await openRegister(restored,final);
+    await restoreRegister(restored,JSON.parse(saved));
+    await cutoff(restored,'09:59');
+    await expect(restored.locator('#resolution-panel')).toBeHidden();
+    await expect(restored.getByText('Set an outcome resolution plan',{exact:true})).toBeHidden();
+    await cutoff(restored,'21:10');
+    expect(await download(restored,'Download resolution record')).toEqual(before);
+    await restored.clock.setFixedTime(new Date('2026-08-21T08:59:00Z'));
+    await restored.getByRole('button',{name:'Show latest'}).click();
+    await restored.getByText('Set an outcome resolution plan',{exact:true}).click();
+    const target = restored.getByRole('combobox',{name:'Plan horizon',exact:true});
+    await target.selectOption('24h');
+    await restored.getByLabel('Terminal price definition').fill(plan.definition);
+    await restored.getByLabel('Primary source URL').fill(plan.primaryUrl);
+    await restored.getByLabel(/Exclusive receipt deadline/).fill('2026-08-21T09:10:00Z');
+    await restored.clock.setFixedTime(new Date('2026-08-21T09:00:00Z'));
+    await restored.getByRole('button',{name:'Seal resolution plan'}).click();
+    await expect(restored.getByRole('alert')).toContainText('selected horizon has closed');
+    await expect(target.locator('option[value="24h"]')).toHaveCount(0);
+    await expect(target).toHaveValue('');
+    expect(await download(restored,'Export full backup')).toEqual(saved);
   } finally { await clean.close(); }
 });

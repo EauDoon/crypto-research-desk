@@ -51,6 +51,53 @@ An observation is a UTF-8 JSON file of at most 16 KiB. The seven fields below co
 }
 ```
 
+## Choose the closing source before the outcome
+
+Select an open case in the register, expand **Set an outcome resolution plan**, and choose a horizon. Record the definition of the closing price, a primary worksheet source URL, an optional reserve URL and an evidence deadline. Seal the plan strictly before the target closes. The deadline must fall strictly after that target. The plan applies only to this case and horizon. A successor forecast can have its own plan.
+
+In the CLI, put exactly these four fields in a JSON file. Use `null` for an unused reserve. The example dates and sources below belong to the historical fixture. For an open case, use the intended sources and a deadline after its registered target.
+
+```json
+{
+  "definition": "Use the fictional venue closing print at the registered instant.",
+  "primaryUrl": "https://example.com/fictional-capture-1",
+  "reserveUrl": "https://example.com/fictional-capture-2",
+  "deadline": "2026-08-20T21:10:00.000Z"
+}
+```
+
+```sh
+node tools/forecast-register.mjs work/new.sqlite plan-resolution case-001 12h plan.json
+node tools/forecast-register.mjs work/new.sqlite resolution-report case-001 12h
+```
+
+Retain worksheets and optional source files as usual. The report withholds the score while collecting evidence. Starting at the deadline, it evaluates active worksheets whose register receipt time is strictly earlier than the deadline. An early claimed capture time cannot admit a receipt recorded at or after the deadline. Offsets are compared as instants. The target close itself is eligible as a receipt time when the worksheet also meets the existing capture rules.
+
+1. Inspect timely primary receipts first. If their prices agree, the earliest receipt in event order supplies the score. Differing primary prices leave the outcome disputed even when the reserve is unanimous.
+2. With no active timely primary receipts, apply the same rule to the reserve. With neither source eligible, the outcome remains unavailable. Prices are compared using their parsed JavaScript Number values.
+3. The exact source string distinguishes editions. Matching uses the full worksheet URL including case, path, query and fragment after validation. There is no canonicalization, substring matching, redirect lookup or network fetch. Two URLs can refer to the same publisher.
+4. **Check selected source file** compares the scored worksheet with retained local quote-tape rows. Definitions are instructions for the operator. The register cannot establish whether the source used the same price definition or whether a claimed URL or time is authentic. The dedicated export includes the selected readback and any exception.
+5. A recorded withdrawal removes that worksheet from selection from then on. It can expose a timely reserve, reopen a disagreement or leave the outcome unresolved. A later cutoff cannot admit a worksheet that missed the original deadline. Manual adjudication is available only on horizons without a plan. The operator still controls the evidence they submit and withdraw.
+
+### Replay a late primary receipt and a withdrawal
+
+```sh
+mkdir -p work
+node examples/synthetic-resolution.mjs > work/resolution.json
+node tools/forecast-register.mjs work/resolution.sqlite restore work/resolution.json
+node tools/forecast-register.mjs work/resolution.sqlite resolution-report demo-aug20 12h 2026-08-20T21:09:59Z
+node tools/forecast-register.mjs work/resolution.sqlite resolution-report demo-aug20 12h 2026-08-20T21:10:00Z
+node tools/forecast-register.mjs work/resolution.sqlite resolution-report demo-aug20 12h 2026-08-20T22:00:00Z
+node tools/forecast-register.mjs work/resolution.sqlite backup > work/resolution-handoff.json
+node tools/forecast-register.mjs work/recovered-resolution.sqlite restore work/resolution-handoff.json
+```
+
+The reserve worksheet at 106 arrives first. At 21:09:59 the outcome is pending. At 21:10:00 the earlier primary receipt at 94 supplies the score. A receipt at 110 entered custody exactly at the deadline and is marked late. The primary's retained tape says 95, so its readback requires review. At 22:00 withdrawal of that worksheet selects the earlier reserve at 106. The reserve's retained plaintext file is available for inspection. The automated reader supports the structured quote-tape format.
+
+The ordinary cohort, sealed study and retrospective screens use this same decision at each cutoff. The plan receipt, candidate dispositions and chosen worksheet digest can be exported from the case. Replaying before the plan was recorded shows the original horizon. Workbench 2.8 reads existing v2 backups without changing their history or unplanned scores. Earlier readers reject a backup containing the new event. Keep a pre-plan copy if an older installation needs to inspect the previous history. The frozen research core remains at 1.1.0.
+
+Run `node --test tests/forecast-resolution.test.mjs` to exercise disagreement within the preferred tier, exact URL differences, two competing plan writers, custody at the deadline and a clean SQLite restore.
+
 ## Work a retrospective follow-up to closure
 
 Every filed review creates an open follow-up. Select one from the cross-case follow-up queue. The case ID and review event sequence identify it even if several reviewers use identical text. Open the original review to see its lesson and the scorecard captured when it was filed.

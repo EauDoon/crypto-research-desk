@@ -65,3 +65,25 @@ export async function sourceAudit(ledger,asOf=new Date().toISOString(),now=Date.
       scoredSourcesNeedingReview:scored.length-matched},rows,
     limitation:'Readback compares worksheet prices to supplied local quote-tape bytes. A matching row does not authenticate the source, timestamp, price definition or market price. Scoring and evidence decisions remain in the register.'};
 }
+
+// Share the chosen worksheet's artifact comparison with the source audit.
+export async function resolutionReport(ledger,id,horizon,asOf=new Date().toISOString(),now=Date.now()) {
+  const audit = await report(ledger,asOf,now);
+  const cutoff = timestamp(asOf);
+  const f = audit.forecasts.find(item => item.id === id);
+  const h = f?.horizons.find(item => item.horizon === horizon);
+  if (!h) throw new Error('Forecast or horizon is unknown at this cutoff.');
+  const events = ledger.events.filter(e => timestamp(e.at) <= cutoff);
+  let selectedSourceReadback = null;
+  if (h.state === 'scored') {
+    const row = h.observations.find(o => o.id === h.captureSha256);
+    const receipt = f.history.find(e => e.type === 'observe' && e.horizon === horizon && e.observationId === row.id);
+    const comparison = readback(events[receipt.seq-1].command.artifact,f,h.endAt,row.price);
+    selectedSourceReadback = {...comparison,sourceArtifactSha256:row.sourceArtifactSha256 ?? null,needsReview:comparison.status !== 'matched'};
+  }
+  return {format:'crypto-research-resolution.v1',asOf:new Date(cutoff).toISOString(),head:events.at(-1)?.hash ?? null,
+    eventCount:events.length,id,horizon,endAt:h.endAt,state:h.state,observedPrice:h.observedPrice ?? null,
+    brier:h.brier ?? null,captureSha256:h.captureSha256 ?? null,resolution:h.resolution ?? null,
+    planHash:h.resolution ? events[h.resolution.planSeq-1].hash : null,selectedSourceReadback,
+    limitation:'Source priority uses the exact URL claimed in a worksheet and local custody time. Source readback compares retained bytes. Neither step authenticates the market price, price definition, source or timing.'};
+}

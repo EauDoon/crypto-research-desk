@@ -6,6 +6,10 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-01
+
+- Set a case's price definition, primary source, optional reserve and evidence deadline while the horizon is open. Dated resolution records show which worksheet supplied the score, what other receipts were considered and whether the retained source file agrees.
+
 ## [2.7.0] - 2026-12-01
 
 - Seal a research question, horizon and roster of original forecasts before their targets close. Study scorecards retain that denominator through later registrations and evidence changes. The mean appears only when every member has a score at the selected cutoff.
