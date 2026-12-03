@@ -300,6 +300,14 @@ The study first appears at 10:00 UTC. At 21:15, one of two cases has a score and
 
 **Score rule.** Every enrolled case carries equal weight. Pending horizons have yet to close. Unresolved horizons have closed and lack a settled score, including when active prices are disputed. The report publishes a mean only when all members are scored. It sums multiclass Brier losses in integer units of 10⁻⁸, then divides by the fixed count. It compares the unrounded total against the three-category uniform reference of 2/3, including exact equality.
 
+### Check calibration against withheld outcomes
+
+Restore the fictional study above and run `node tools/forecast-register.mjs work/studies/history.sqlite study-report closing-pair 2026-08-20T22:00:00Z`. In the browser, apply that **View as of** time, choose the sealed study and click **Inspect study scorecard**. Both the table and the downloaded JSON compare each exact forecast probability with the frequency of occurrences. The seal fixes the forecast side of the split. The explicit evaluation time fixes which closing observations and withdrawals are visible. The JSON records both instants and both journal hashes.
+
+At 22:00 the two cases forecast six scenario events. One of four events assigned 0% occurred (25%); one of two events assigned 100% occurred (50%). A later nonmember never joins the denominator. At 21:15 the second observation is still withheld, and at 23:00 it has been withdrawn: the predicted counts remain four and two but `occurrences` and `observedPercent` are null at both cutoffs. Disagreeing prices for an identical instrument, venue, currency and closing instant also suppress the rates. An earlier cutoff can be replayed after later changes. Existing backups need no conversion.
+
+Each forecast contributes its three mutually exclusive scenarios, and each scenario counts once. Frequencies describe this roster; scenarios within a forecast and forecasts on the same close are dependent. Small groups do not establish predictive skill.
+
 Complete means every member has a register score. A selected worksheet can still disagree with its retained source. Use **Run source audit** at the same cutoff to check the evidence. The fixed roster records the operator’s selection locally; it cannot establish that the sample is representative, that all proposed studies were reported, or that the seal time was independently authenticated. A study can share members with other studies.
 
 **Compatibility.** The 2.7 workbench reads existing databases and backups. Older histories show no sealed studies. A backup carrying a study seal requires 2.7 or later for replay. Existing coverage exports from earlier history still verify against their matching prefixes. The research core remains at 1.1.0.
