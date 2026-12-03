@@ -34,10 +34,26 @@
         <div class="section-bar"><h2 id="follow-heading">Retrospective follow-ups</h2>
           <label>Filter follow-ups<select id="follow-filter">
             <option value="all">All follow-ups</option><option value="open">Open</option><option value="assigned">Assigned</option>
-            <option value="overdue">Overdue</option><option value="needsReview">Closure needs review</option><option value="closed">Closed</option>
+            <option value="overdue">Overdue</option><option value="needsReview">Closed with withdrawn evidence</option><option value="closed">Closed</option>
           </select></label>
         </div>
         <div id="follow-queue"></div>
+        <button type="button" id="run-closures">Review closure evidence</button>
+        <div id="closure-results" hidden>
+          <h3>Closure evidence</h3><p id="closure-summary"></p>
+          <label><input id="closure-review-only" type="checkbox" checked> Only closures needing review</label>
+          <div id="closure-rows"></div>
+          <div id="closure-selected" hidden>
+            <h4 id="closure-title"></h4><p id="closure-note"></p><p id="closure-receipt"></p>
+            <div id="closure-source"></div>
+            <form id="reopen-closure">
+              <label>Reopened by (alias)<input name="actor" required maxlength="100"></label>
+              <label>Reason for reopening this closure<textarea name="note" required maxlength="2000"></textarea></label>
+              <button>Reopen reviewed closure</button>
+            </form>
+          </div>
+          <p id="closure-limitation"></p><button type="button" id="export-closures">Download closure evidence report</button>
+        </div>
         <div id="follow-detail" hidden>
           <h3 id="follow-title" tabindex="-1"></h3>
           <p id="follow-context"></p>

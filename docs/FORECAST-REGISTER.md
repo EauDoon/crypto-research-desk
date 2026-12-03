@@ -120,6 +120,26 @@ node tools/forecast-register.mjs work/study.sqlite follow-ups 2026-08-20T21:02:0
 
 **Round-two acceptance.** Replaying the shipped synthetic register reproduced the earlier Base outcome, later dispute, resolution and original review after backup and restart. Version 2.0 retained the follow-up as prose. It also labeled a changed retrospective scorecard as “Evidence changed” when a horizon could simply have matured. The updated browser reports scorecard changes and shows task state and closure evidence independently. Tests exercise duplicate review text, cross-case and inactive evidence, impossible rehashed histories, exact due-time boundaries, reopening after withdrawal and read-only historical queues. All actions stay in the local event store. User identities and independent completion of procedures remain self-reported.
 
+### Inspect the evidence that closed a follow-up
+
+Choose **Review closure evidence** in the follow-up queue. The register lists currently closed tasks whose linked worksheet was withdrawn or whose retained source cannot corroborate its price. Clear **Only closures needing review** to include matching records. Procedure-only closures appear in the count. Open a row to see its follow-up, closing note, case, horizon, closure event digest and the original worksheet and file digests. Its tape rows show the exact retained values at the registered venue and target instant. Use the case-and-horizon button to focus the original capture and download the retained bytes. The dated JSON export includes every evidence-linked closure at that cutoff.
+
+A matching tape establishes agreement between supplied local records. Source authenticity, operator identity and procedure completion are self-reported. A missing or unsupported file warrants inspection. A later score can use a different worksheet while the task still cites the original. Applying a historical cutoff includes events recorded exactly at that instant. Only the latest view offers the explicit **Reopen reviewed closure** action. It requires an operator alias and reason. The CLI also requires the closure event digest shown by the report. If another operator reopens and closes the task again, inspect the new closure before acting.
+
+Replay this case in an empty database:
+
+```sh
+mkdir -p work
+node examples/synthetic-closure.mjs > work/closure.json
+node tools/forecast-register.mjs work/closure.sqlite restore work/closure.json
+node tools/forecast-register.mjs work/closure.sqlite closure-evidence 2026-08-20T22:00:00Z
+node tools/forecast-register.mjs work/closure.sqlite closure-evidence 2026-08-20T23:00:00Z
+node tools/forecast-register.mjs work/closure.sqlite reopen-closure demo-bear 3 7d6bf3af08f1c853760eb2df63e96b517f9f539603a7213a39136dd9a04f52fe "Desk reviewer" "Recheck the retained venue rows."
+node tools/forecast-register.mjs work/closure.sqlite follow-ups
+```
+
+At 22:00 the closure still cites the active worksheet at 90. The retained tape gives 110 on rows 2 and 3. Its 90 belongs to a different venue. At 23:00 the original worksheet is withdrawn and a correction at 110 supplies the forecast score. The earlier closure still shows its original evidence until the operator records a reopening. Repeating the reopening with the old digest is rejected. Existing register backups and previous reopen events retain their format. Reports are derived on demand and can be reproduced from a full backup.
+
 ## Supersede a registered forecast
 
 Use a successor when the same research case needs an updated checked forecast. Select the current chain tip in the registration form, supply a new case ID, a checked packet and receipt (or bundle), and explain the revision. The original case still holds its own evidence, scores, reviews and open tasks. The successor starts with empty evidence and review records. Open the case lineage to inspect each version or download its comparison at the selected cutoff.
