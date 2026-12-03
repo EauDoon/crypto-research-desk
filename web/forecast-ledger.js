@@ -420,6 +420,16 @@ export async function appendEvent(ledger, command, now=Date.now()) {
   return next;
 }
 
+// Compare the reviewed close in the same snapshot used for the write. The log
+// keeps the existing reopen event, so both old and new readers can replay it.
+export async function reopenReviewedClosure(ledger,command,closeHash,now=Date.now()) {
+  const current = ledger.events.findLast(({command:c}) => c.id === command.id && c.reviewSeq === command.reviewSeq &&
+    ['assign','close','reopen'].includes(c.type));
+  guard(command.type === 'reopen' && current?.command.type === 'close' && current.command.observationId !== null &&
+    current.hash === closeHash,'The reviewed evidence closure is no longer current for this task. Inspect the closure evidence again.');
+  return appendEvent(ledger,command,now);
+}
+
 export async function report(ledger, asOf=new Date().toISOString(), now=Date.now()) {
   const cutoff = timestamp(asOf);
   guard(cutoff !== null && cutoff <= now,'Use a past or current as-of timestamp with explicit offset.');

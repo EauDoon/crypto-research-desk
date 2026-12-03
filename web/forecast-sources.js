@@ -36,10 +36,7 @@ function readback(artifact,forecast,endAt,worksheetPrice) {
   return {status:matches[0].price === worksheetPrice ? 'matched' : 'mismatch',matches};
 }
 
-export async function sourceAudit(ledger,asOf=new Date().toISOString(),now=Date.now()) {
-  const audit = await report(ledger,asOf,now);
-  const cutoff = timestamp(audit.asOf);
-  const events = ledger.events.filter(e=>timestamp(e.at) <= cutoff);
+function sourceRows(audit,events) {
   const rows = [];
   for (const forecast of audit.forecasts) {
     // Evidence identifiers are scoped to a case and horizon. Two cases can retain
@@ -58,6 +55,14 @@ export async function sourceAudit(ledger,asOf=new Date().toISOString(),now=Date.
     }
   }
   rows.sort((a,b)=>a.sequence-b.sequence);
+  return rows;
+}
+
+export async function sourceAudit(ledger,asOf=new Date().toISOString(),now=Date.now()) {
+  const audit = await report(ledger,asOf,now);
+  const cutoff = timestamp(audit.asOf);
+  const events = ledger.events.filter(e=>timestamp(e.at) <= cutoff);
+  const rows = sourceRows(audit,events);
   const scored = rows.filter(r=>r.scoredSource);
   const matched = scored.filter(r=>r.status === 'matched').length;
   return {format:'crypto-research-source-audit.v1',asOf:new Date(cutoff).toISOString(),head:events.at(-1)?.hash ?? null,
@@ -86,4 +91,27 @@ export async function resolutionReport(ledger,id,horizon,asOf=new Date().toISOSt
     brier:h.brier ?? null,captureSha256:h.captureSha256 ?? null,resolution:h.resolution ?? null,
     planHash:h.resolution ? events[h.resolution.planSeq-1].hash : null,selectedSourceReadback,
     limitation:'Source priority uses the exact URL claimed in a worksheet and local custody time. Source readback compares retained bytes. Neither step authenticates the market price, price definition, source or timing.'};
+}
+
+export async function closureEvidence(ledger,asOf=new Date().toISOString(),now=Date.now()) {
+  const audit = await report(ledger,asOf,now);
+  const cutoff = timestamp(audit.asOf);
+  const events = ledger.events.filter(e => timestamp(e.at) <= cutoff);
+  const key = (id,horizon,observationId) => JSON.stringify([id,horizon,observationId]);
+  const sources = new Map(sourceRows(audit,events).map(e => [key(e.id,e.horizon,e.observationId),e]));
+  const rows = [];
+  const closed = audit.followUps.filter(t => t.state === 'closed');
+  for (const task of closed) {
+    const close = task.log.at(-1);
+    if (close.observationId === null) continue;
+    const evidence = sources.get(key(task.id,close.horizon,close.observationId));
+    rows.push({id:task.id,reviewSeq:task.reviewSeq,followUp:task.followUp,owner:task.owner,
+      closeSeq:close.seq,closeHash:events[close.seq-1].hash,closedAt:close.at,actor:close.actor,note:close.note,
+      needsReview:evidence.withdrawn || evidence.status !== 'matched',evidence});
+  }
+  rows.sort((a,b) => Number(b.needsReview)-Number(a.needsReview) || a.closeSeq-b.closeSeq);
+  return {format:'crypto-research-closure-evidence.v1',asOf:new Date(cutoff).toISOString(),head:events.at(-1)?.hash ?? null,
+    eventCount:events.length,summary:{closed:closed.length,evidenceLinked:rows.length,procedureOnly:closed.length-rows.length,
+      needsReview:rows.filter(r => r.needsReview).length},rows,
+    limitation:'Each row checks the worksheet and file linked by its current closure at this cutoff. A later score may use another receipt. A matching local tape establishes consistency between supplied records. Reopening requires a separate operator decision.'};
 }

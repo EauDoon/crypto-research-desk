@@ -1,14 +1,15 @@
 import { $, element } from './app-utils.js';
 import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js';
-import { emptyLedger, appendEvent, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
+import { emptyLedger, appendEvent, reopenReviewedClosure, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
 import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
 import { studyScorecard, trialScorecard } from './forecast-studies.js';
-import { resolutionReport, sourceAudit } from './forecast-sources.js';
+import { closureEvidence, resolutionReport, sourceAudit } from './forecast-sources.js';
 import { timestamp } from './packet-validate.js';
 import { HORIZONS, MAX_JSON_INPUT_BYTES } from './packet-constants.js';
 
 let trialCard = null, studyCard = null, sources = null, coverage = null, handoff = null, changes;
 let resolutionStale = false;
+let closures = null, inspectedClosure = null;
 let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
 const field = (form, name) => $(form).elements.namedItem(name);
 const label = value => String(value).replaceAll('_', ' ');
@@ -554,6 +555,42 @@ function sourceAuditRow(row) {
   return [inspect, use, row.worksheetPrice, tape, verdict, details];
 }
 
+function clearClosures() {
+  closures = null;
+  inspectedClosure = null;
+  $('closure-results').hidden = true;
+  $('closure-selected').hidden = true;
+  $('closure-rows').replaceChildren();
+  $('reopen-closure').reset();
+}
+
+function inspectClosure(row) {
+  inspectedClosure = row;
+  $('reopen-closure').reset();
+  $('reopen-closure').hidden = Boolean(cutoff);
+  $('closure-title').textContent = row.id + ' · review ' + row.reviewSeq + ' · close ' + row.closeSeq;
+  $('closure-note').textContent = row.followUp + ' · Closed by ' + row.actor + ': ' + row.note;
+  $('closure-receipt').textContent = row.closedAt + ' · Closure SHA-256 ' + row.closeHash;
+  table('closure-source','Evidence named in this closure',
+    ['Inspect retained files','Worksheet use','Worksheet price','Tape row and price','Readback','Provenance'],
+    [sourceAuditRow(row.evidence)],'');
+  $('closure-selected').hidden = false;
+}
+
+function showClosureRows() {
+  inspectedClosure = null;
+  $('closure-selected').hidden = true;
+  const rows = $('closure-review-only').checked ? closures.rows.filter(r => r.needsReview) : closures.rows;
+  table('closure-rows','Evidence-backed closures at the selected cutoff',
+    ['Inspect closure','Follow-up','Closed at','Worksheet','Source readback'],
+    rows.map(row => {
+      const inspect = element('button',row.id + ' · review ' + row.reviewSeq);
+      inspect.type = 'button';
+      inspect.addEventListener('click',() => inspectClosure(row));
+      return [inspect,row.followUp,row.closedAt,row.evidence.withdrawn ? 'Withdrawn' : 'Active',sourceStatus[row.evidence.status]];
+    }),'No closures match this view.');
+}
+
 function showSourceRows() {
   if (!sources) return;
   const reviewOnly = $('source-review-only').checked;
@@ -589,6 +626,7 @@ async function requireFreshLedger() {
     resolutionStale = true;
     showResolution();
     clearCoverage();
+    clearClosures();
     clearSources();
     clearStudyCard();
     clearTrialCard();
@@ -662,6 +700,7 @@ function showCoverage(result) {
 async function render() {
   if (handoff && (cutoff || revision !== handoff.revision || handoff.comparison.localHead !== ledger.head)) clearHandoff();
   clearCoverage();
+  clearClosures();
   clearSources();
   clearStudyCard();
   clearTrialCard();
@@ -918,6 +957,40 @@ click('export-study', async () => {
   download(JSON.stringify(studyCard), 'study-' + studyCard.study.id + '-scorecard.json');
   return 'Study scorecard downloaded.';
 });
+click('run-closures', async () => {
+  clearClosures();
+  const result = await closureEvidence(ledger,view.asOf);
+  await requireFreshLedger();
+  closures = result;
+  const {closed,evidenceLinked,procedureOnly,needsReview} = result.summary;
+  $('closure-summary').textContent = closed + ' closed · ' + evidenceLinked + ' evidence-linked · ' + procedureOnly +
+    ' procedure-only · ' + needsReview + ' need review · As of ' + result.asOf;
+  $('closure-limitation').textContent = result.limitation;
+  showClosureRows();
+  $('closure-results').hidden = false;
+  return 'Closure evidence reviewed at the selected cutoff.';
+});
+$('closure-review-only').addEventListener('change',showClosureRows);
+click('export-closures', async () => {
+  await requireFreshLedger();
+  if (!closures) throw new Error('Review closure evidence before exporting.');
+  download(JSON.stringify(closures),'closure-evidence.json');
+  return 'Closure evidence report downloaded.';
+});
+submit('reopen-closure', async () => {
+  await requireFreshLedger();
+  if (cutoff || !inspectedClosure) throw new Error('Inspect a closure in the latest view before reopening.');
+  const {id,reviewSeq,closeHash} = inspectedClosure;
+  const command = {type:'reopen',id,reviewSeq,actor:field('reopen-closure','actor').value.trim(),
+    note:field('reopen-closure','note').value.trim()};
+  const next = await reopenReviewedClosure(ledger,command,closeHash);
+  await persist(next);
+  await render();
+  $('follow-filter').value = 'all';
+  renderFollowUps();
+  inspectTask(reviewSeq,true);
+  return 'Reviewed closure reopened.';
+});
 $('source-review-only').addEventListener('change', showSourceRows);
 click('run-sources', async () => {
   clearSources();
@@ -1056,6 +1129,10 @@ void action(async () => {
           if (view) showResolution();
         }
         clearCoverage();
+        if (closures) {
+          clearClosures();
+          $('status').textContent = 'Another tab changed the register. Choose Show latest and review closure evidence again.';
+        }
         if (trialCard) {
           clearTrialCard();
           $('status').textContent = 'Another tab changed the register. Choose Show latest and inspect the trial again.';

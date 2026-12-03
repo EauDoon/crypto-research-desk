@@ -6,6 +6,8 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+- Inspect the worksheet and retained source named in a retrospective closure at a chosen cutoff. The register and SQLite CLI flag discrepancies, missing evidence and withdrawals, and let the operator reopen the exact closure they reviewed.
+
 ## [2.9.0] - 2026-12-01
 
 - Seal a paired forecast trial before any target closes. The browser and CLI retain reference and challenger roles, flag incompatible closing prices and report the average difference in Brier loss when every pair has comparable evidence.
