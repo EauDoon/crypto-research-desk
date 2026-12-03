@@ -2,6 +2,40 @@ import { report } from './forecast-ledger.js';
 import { timestamp } from './packet-validate.js';
 import { SCALE, compareUniform } from './forecast-targets.js';
 
+// A study fixes its original forecasts before every enrolled target closes.
+// Read probabilities only from that sealed prefix. Outcomes are the register's
+// selected observations at the requested evaluation cutoff.
+function withheldCalibration(ledger, study, rows) {
+  const packets = new Map();
+  for (const {command} of ledger.events.slice(0, study.sealSeq)) {
+    if (command.type === 'register') packets.set(command.id, command.packet);
+  }
+  const counts = new Map(), prices = new Map();
+  let status = 'complete';
+  for (const row of rows) {
+    const packet = packets.get(row.id);
+    const horizon = packet.horizons.find(item => item.id === study.horizon);
+    if (row.state === 'scored') {
+      const {symbol, venue, quoteCurrency} = packet.asset;
+      const target = JSON.stringify([symbol, venue, quoteCurrency, timestamp(horizon.endAt)]);
+      if (prices.has(target) && prices.get(target) !== row.observedPrice) status = 'conflicting_prices';
+      prices.set(target, row.observedPrice);
+    } else if (status === 'complete') status = 'awaiting_outcomes';
+    for (const {label, probability} of horizon.scenarios) {
+      const group = counts.get(probability) ?? {predictions:0, occurrences:0};
+      group.predictions++;
+      if (row.state === 'scored' && row.outcome === label) group.occurrences++;
+      counts.set(probability, group);
+    }
+  }
+  const groups = [...counts].sort(([a], [b]) => a-b).map(([forecastPercent, group]) => ({
+    forecastPercent, predictions:group.predictions,
+    occurrences:status === 'complete' ? group.occurrences : null,
+    observedPercent:status === 'complete' ? 100 * group.occurrences / group.predictions : null,
+  }));
+  return {status, groups};
+}
+
 export async function studyScorecard(ledger,id,asOf=new Date().toISOString(),now=Date.now()) {
   const snapshot = await report(ledger,asOf,now);
   const study = snapshot.studies.find(s=>s.id === id);
@@ -25,6 +59,7 @@ export async function studyScorecard(ledger,id,asOf=new Date().toISOString(),now
   const events = ledger.events.filter(e=>timestamp(e.at) <= cutoff);
   return {format:'crypto-research-study-scorecard.v1',asOf:new Date(cutoff).toISOString(),
     head:events.at(-1).hash,eventCount:events.length,study,rows,
+    calibration:withheldCalibration(ledger, study, rows),
     summary:{expected,scored,pending,unresolved:expected-pending-scored,status:complete ? 'complete' : 'incomplete',
       meanBrier:complete ? totalUnits/(expected*SCALE) : null,uniformBrier:2/3,
       comparison:complete ? compareUniform(totalUnits,totalUnits,expected) : 'awaiting_outcomes'},
