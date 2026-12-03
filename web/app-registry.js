@@ -421,6 +421,17 @@ function showStudyCard(card) {
       link.addEventListener('click', () => { selected = row.id; renderRecord(); });
       return [link, row.packetSha256, row.endAt, label(row.state), row.observedPrice, row.outcome, scoreText(row.observedBrier)];
     }), 'No roster members.');
+  const calibration = card.calibration;
+  const explanations = {
+    complete:'Compare the probabilities sealed before the closes with the share of scenarios that occurred. Each forecast contributes three related scenarios.',
+    awaiting_outcomes:'Observed rates are withheld until every sealed forecast has a scored outcome.',
+    conflicting_prices:'Observed rates are withheld because members disagree on the price of the same close.',
+  };
+  $('study-calibration-status').textContent = explanations[calibration.status];
+  table('study-calibration', 'Scenario frequencies at ' + card.asOf,
+    ['Forecast probability', 'Scenarios', 'Occurred', 'Observed frequency'],
+    calibration.groups.map(group => [group.forecastPercent + '%', group.predictions, group.occurrences,
+      group.observedPercent === null ? '—' : scoreText(group.observedPercent) + '%']), 'No forecast probabilities.');
   $('study-prefix').textContent = study.kind + ' · Sealed ' + study.sealedAt + ' · Event ' + study.sealSeq +
     ' · Seal hash ' + study.sealHash + ' · Cutoff ' + card.asOf + ' · ' + card.eventCount + ' events · Register head ' + card.head;
   $('study-limitation').textContent = card.limitation;

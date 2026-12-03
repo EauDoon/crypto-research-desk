@@ -51,6 +51,26 @@ test('stored plan freezes the denominator; as-of closure, withdrawal and re-reso
   assert.equal(newCard.rows[1].observationId,sha(corrected));
 });
 
+test('calibration freezes the predicted frequencies at the seal and uses only the evaluated closing evidence',async()=>{
+  const expected = [
+    {forecastPercent:0,predictions:4,occurrences:1,observedPercent:25},
+    {forecastPercent:100,predictions:2,occurrences:1,observedPercent:50},
+  ];
+  const withheld = expected.map(group=>({...group,occurrences:null,observedPercent:null}));
+  const finished = (await card(ledger,'22:00')).calibration;
+  assert.deepEqual(finished,{status:'complete',groups:expected});
+  for (const when of ['10:00','21:15','23:00']) {
+    assert.deepEqual((await card(ledger,when)).calibration,{status:'awaiting_outcomes',groups:withheld});
+  }
+  assert.deepEqual((await card(prefix(ledger,7),'22:00')).calibration,finished);
+  const prior = prefix(ledger,6), observation = ledger.events[6].command;
+  const capture = JSON.stringify({...JSON.parse(observation.capture),price:110});
+  const conflict = await appendEvent(prior,{...observation,capture},at('22:00'));
+  const inconsistent = await card(conflict,'22:00');
+  assert.equal(inconsistent.summary.scored,2);
+  assert.deepEqual(inconsistent.calibration,{status:'conflicting_prices',groups:withheld});
+});
+
 test('independent Brier oracle reproduces fractional weights and exact rational benchmark ties',async()=>{
   for(const [weights,prices] of [
     [[[100,0,0],[0,100,0],[0,0,100]],[90,100,90]],
@@ -75,7 +95,14 @@ test('independent Brier oracle reproduces fractional weights and exact rational 
       const capture=JSON.stringify({...JSON.parse(ledger.events[4].command.capture),price,symbol:packet.asset.symbol});
       l=await appendEvent(l,{type:'observe',id:members[i],horizon:'12h',capture},at('22:00')+i);
     }
-    const s=(await card(l,'23:00')).summary, denominator=members.length*100000000;
+    const evaluated=await card(l,'23:00'), s=evaluated.summary, denominator=members.length*100000000;
+    const categoryAtPrice = new Map([[90,0],[100,1],[110,2]]);
+    const predictions=weights.flatMap((row,i)=>row.map((pct,j)=>({pct,hit:j===categoryAtPrice.get(prices[i])})));
+    for (const group of evaluated.calibration.groups) {
+      const matches=predictions.filter(p=>p.pct===group.forecastPercent);
+      const hits=matches.filter(p=>p.hit).length;
+      assert.deepEqual([group.predictions,group.occurrences,group.observedPercent],[matches.length,hits,100*hits/matches.length]);
+    }
     assert.equal(s.meanBrier,sum/denominator);
     assert.equal(s.comparison,3*sum===2*denominator ? 'equals_uniform' : 3*sum<2*denominator ? 'below_uniform':'above_uniform');
   }
@@ -167,6 +194,11 @@ test('ordinary CLI seals a fresh prospective plan, refuses replacement and repro
   await cli('clean','restore',backup);
   for(const when of ['10:00','21:15','22:00','23:00']){
     assert.equal(await cli('audit','study-report',plan.id,time(when)),await cli('clean','study-report',plan.id,time(when)));
+  }
+  const ready=JSON.parse(await cli('audit','study-report',plan.id,time('22:00')));
+  assert.equal(ready.calibration.groups[0].observedPercent,25);
+  for(const cutoff of [time('09:59'),'2026-08-20T22:00:00']) {
+    await assert.rejects(()=>cli('clean','study-report',plan.id,cutoff),{code:2});
   }
   assert.equal(await cli('clean','backup'),raw);
   const legacy=(await syntheticHandoffArchives()).continuation;
