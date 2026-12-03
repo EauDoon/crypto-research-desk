@@ -803,12 +803,17 @@ test('seal a prospective roster, inspect its complete score, then replay it afte
     await inspect(page);
     await expect(page.locator('#study-progress')).toContainText('Scored 1 of 2 · Pending 0 · Unresolved 1');
     await expect(page.locator('#study-scores')).toContainText('awaits every member');
+    await expect(page.locator('#study-calibration-status')).toContainText('Observed rates are withheld');
+    await expect(page.locator('#study-calibration')).not.toContainText('25%');
     await cutoff(page, at('22:00'));
     await inspect(page);
     await expect(page.locator('#study-progress')).toContainText('Complete · Scored 2 of 2');
     await expect(page.locator('#study-scores')).toContainText('Mean Brier 1 · Uniform reference');
     await expect(page.locator('#study-scores')).toContainText('Above uniform');
     await expect(page.locator('#study-rows tbody tr')).toHaveCount(2);
+    const bins=page.locator('#study-calibration tbody tr');
+    await expect(bins.nth(0).locator('td')).toHaveText(['0%','4','1','25%']);
+    await expect(bins.nth(1).locator('td')).toHaveText(['100%','2','1','50%']);
     await expect(page.locator('#study-rows')).not.toContainText('outside');
     await page.locator('#study-rows').getByRole('link',{name:'study-bull'}).click();
     await expect(page.locator('#forecast')).toHaveValue('study-bull');
@@ -835,6 +840,8 @@ test('seal a prospective roster, inspect its complete score, then replay it afte
   await page.getByRole('button',{name:'Show latest'}).click();
   await inspect(page);
   const current = JSON.parse(await download(page,'Download study scorecard'));
+  expect(current.calibration.status).toBe('awaiting_outcomes');
+  expect(current.calibration.groups.map(group=>group.observedPercent)).toEqual([null,null]);
   expect(current).toMatchObject({head:archive.head,study:{members},summary:{status:'incomplete',expected:2,scored:1,
     pending:0,unresolved:1,meanBrier:null,comparison:'awaiting_outcomes'}});
   if (!await seal.isVisible()) await page.getByText('Set up a study',{exact:true}).click();

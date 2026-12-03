@@ -6,6 +6,8 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+- Sealed study scorecards compare each forecast probability with its observed frequency at the selected cutoff. Missing outcomes or conflicting prices for the same close withhold the frequencies.
+
 - Inspect the worksheet and retained source named in a retrospective closure at a chosen cutoff. The register and SQLite CLI flag discrepancies, missing evidence and withdrawals, and let the operator reopen the exact closure they reviewed.
 
 ## [2.9.0] - 2026-12-01
