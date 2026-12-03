@@ -6,6 +6,7 @@ import { syntheticResolutionArchive } from '../../examples/synthetic-resolution.
 import { syntheticTrialArchive, syntheticTrialPlan } from '../../examples/synthetic-trial.mjs';
 import { syntheticStudyArchive, syntheticStudyPlan } from '../../examples/synthetic-study.mjs';
 import { syntheticSourceArchive } from '../../examples/synthetic-source-audit.mjs';
+import { syntheticClosureArchive } from '../../examples/synthetic-closure.mjs';
 import { syntheticSharedTargetArchive } from '../../examples/synthetic-shared-target.mjs';
 import { examplePacket } from '../../web/example.js';
 import { validationReceipt } from '../../web/packet-receipts.js';
@@ -1087,4 +1088,60 @@ test('seal fixed paired roles, withhold unequal prices and reproduce the correct
     await inspect(restored);
     expect(await download(restored,'Download trial scorecard')).toEqual(complete);
   } finally { await clean.close(); }
+});
+
+test('inspect the original closure receipt, reopen explicitly and recover earlier evidence in a fresh browser',async ({page,browser}) => {
+  test.setTimeout(120000);
+  const ledger = await syntheticClosureArchive();
+  const original = ledger.events[1].command, closure = ledger.events[3];
+  const inspect = async tab => {
+    await tab.getByRole('button',{name:'Review closure evidence',exact:true}).click();
+    await tab.locator('#closure-rows').getByRole('button',{name:'demo-bear · review 3'}).click();
+  };
+  const historical = async (tab,hm) => {
+    await tab.getByLabel(/View as of/).fill('2026-08-20T'+hm+':00Z');
+    await tab.getByRole('button',{name:'Apply cutoff'}).click();
+    await expect(tab.getByRole('status')).toContainText('Viewing historical records');
+    await inspect(tab);
+  };
+  await openRegister(page,final); await restoreRegister(page,ledger);
+  await historical(page,'22:00');
+  await expect(page.locator('#closure-source')).toContainText('Active · used for scoring');
+  await expect(page.locator('#closure-source')).toContainText('Worksheet and tape disagree');
+  await expect(page.locator('#closure-source')).toContainText('Row 2 · 110');
+  await expect(page.locator('#closure-source')).toContainText('Row 3 · 110');
+  await expect(page.locator('#closure-receipt')).toContainText(closure.hash);
+  await expect(page.getByRole('button',{name:'Reopen reviewed closure'})).toBeHidden();
+  const earliest = await download(page,'Download closure evidence report');
+  await historical(page,'23:00');
+  await expect(page.locator('#closure-source')).toContainText('Withdrawn');
+  await page.locator('#closure-source').getByText('Source identity').click();
+  await expect(page.locator('#closure-source')).toContainText(closure.command.observationId);
+  await page.locator('#closure-source').getByRole('button',{name:'demo-bear · 12h'}).click();
+  const receipt = page.locator('#captures [data-observation="12h:'+closure.command.observationId+'"]');
+  await expect(receipt).toBeFocused();
+  expect((await download(page,await receipt.textContent())).toString()).toBe(original.capture);
+  const artifact = page.waitForEvent('download');
+  await receipt.locator('..').getByRole('button',{name:/Download source/}).click();
+  expect(await readFile(await (await artifact).path())).toEqual(Buffer.from(original.artifact,'base64'));
+  await page.getByRole('button',{name:'Show latest'}).click();
+  await expect(page.getByRole('status')).toContainText('Viewing the latest');
+  await inspect(page);
+  await checkAccessibility(page);
+  await page.getByLabel('Reopened by (alias)').fill('Synthetic operator');
+  await page.getByLabel('Reason for reopening this closure').fill('Compare the original venue and worksheet.');
+  await page.getByRole('button',{name:'Reopen reviewed closure'}).click();
+  await expect(page.getByRole('status')).toHaveText('Reviewed closure reopened.');
+  await expect(page.locator('#follow-log')).toContainText('Compare the original venue and worksheet.');
+  const backup = JSON.parse(await download(page,'Export full backup'));
+  expect(backup.events.at(-1).command).toMatchObject({type:'reopen',id:'demo-bear',reviewSeq:3});
+  const context = await browser.newContext({baseURL:page.url()});
+  try {
+    const copy = await context.newPage();
+    await openRegister(copy,final); await restoreRegister(copy,backup);
+    await copy.getByRole('button',{name:'Review closure evidence',exact:true}).click();
+    await expect(copy.locator('#closure-summary')).toContainText('0 closed');
+    await historical(copy,'22:00');
+    expect(await download(copy,'Download closure evidence report')).toEqual(earliest);
+  } finally { await context.close(); }
 });
