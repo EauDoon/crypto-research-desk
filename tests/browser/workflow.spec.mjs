@@ -127,19 +127,56 @@ test('baseline portability survives reload without replacing the open packet and
   await expect(page.locator('#asset-symbol')).toHaveText('DEMO');
 });
 
-test('a delayed baseline import cannot replace a newer explicit pinned baseline', async ({ page }) => {
-  await page.getByText('Open packet comparison', { exact: true }).click();
+async function startDelayedBaselineImport(page) {
   await page.evaluate(() => {
     const original = File.prototype.arrayBuffer;
     File.prototype.arrayBuffer = async function () { await new Promise(resolve => { window.releaseBaselineRead = resolve; }); return original.call(this); };
   });
   const previous = examplePacket(); previous.thesis = 'Stale delayed baseline';
   await page.locator('#baseline-file').setInputFiles({ name: 'slow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(previous)) });
-  await page.locator('#pin-baseline').click();
+  await page.waitForFunction(() => typeof window.releaseBaselineRead === 'function');
+}
+
+async function finishBaselineImport(page) {
   await page.evaluate(() => window.releaseBaselineRead());
   await expect(page.locator('#baseline-file')).toHaveValue('');
+}
+
+test('a delayed baseline import cannot replace a newer explicit pinned baseline', async ({ page }) => {
+  await page.getByText('Open packet comparison', { exact: true }).click();
+  await startDelayedBaselineImport(page);
+  await page.locator('#pin-baseline').click();
+  await finishBaselineImport(page);
   expect(JSON.parse(await exported(page, '#export-baseline')).thesis).toBe(examplePacket().thesis);
 });
+
+for (const action of ['edit', 'compare', 'clear']) {
+  test('a delayed baseline import respects a later manual ' + action, async ({ page }) => {
+    await page.getByText('Open packet comparison', { exact: true }).click();
+    await page.locator('#pin-baseline').click();
+    const input = page.locator('#comparison-json');
+    const compare = page.locator('#compare-packets');
+    const previous = { ...examplePacket(), thesis: 'Newer manual comparison' };
+    if (action !== 'edit') await input.fill(JSON.stringify(previous));
+    if (action === 'clear') await compare.click();
+
+    await startDelayedBaselineImport(page);
+    if (action === 'edit') await input.fill('Unfinished comparison');
+    if (action === 'compare') await compare.click();
+    if (action === 'clear') await page.locator('#clear-comparison').click();
+    await finishBaselineImport(page);
+
+    if (action === 'compare') {
+      await expect(input).toHaveValue(JSON.stringify(previous));
+      expect(JSON.parse(await exported(page, '#export-comparison')).previous).toEqual(previous);
+    } else {
+      await expect(input).toHaveValue(action === 'edit' ? 'Unfinished comparison' : '');
+      await expect(page.locator('#comparison-results')).toBeEmpty();
+      await expect(page.locator('#export-comparison')).toBeDisabled();
+    }
+    expect(JSON.parse(await exported(page, '#export-baseline'))).toEqual(examplePacket());
+  });
+}
 
 test('submitted risk worksheet preserves pending unknown assertions after renewal', async ({ page }) => {
   expect(await exported(page, '#export-risk-worksheet')).toContain('deliver_with_warning');
