@@ -337,13 +337,16 @@ $('export-evidence-csv').addEventListener('click', () => {
 });
 
 // Comparison events
-$('clear-comparison').addEventListener('click', clearComparison);
+// A manual comparison action supersedes any baseline file still being read.
+$('clear-comparison').addEventListener('click', () => { incrementBaselineImportSequence(); clearComparison(); });
 $('compare-packets').addEventListener('click', () => {
+  incrementBaselineImportSequence();
   setComparisonBaseline(null); $('export-comparison').disabled = true;
   try { showComparison(parsePacket($('comparison-json').value)); }
   catch (error) { $('comparison-results').replaceChildren(); setText('comparison-status', error.message); }
 });
 $('comparison-json').addEventListener('input', () => {
+  incrementBaselineImportSequence();
   setComparisonBaseline(null); $('export-comparison').disabled = true; $('comparison-results').replaceChildren(); $('comparison-status').textContent = '';
 });
 $('export-comparison').addEventListener('click', () => {
