@@ -73,6 +73,24 @@ test('sensitivity remains hypothetical and exports bind the unchanged packet', a
   await expect(page.locator('#sensitivity-results li')).toHaveCount(0);
   await expect(page.locator('#sensitivity-status')).toContainText('finite positive');
 });
+test('editing the sensitivity price clears stale distances and validation feedback', async ({ page }) => {
+  await page.getByText('Explore reference-price sensitivity', { exact: true }).click();
+  const price = page.locator('#sensitivity-price');
+  const calculate = page.locator('#calculate-sensitivity');
+  const results = page.locator('#sensitivity-results');
+  const status = page.locator('#sensitivity-status');
+  await price.fill('200'); await calculate.click();
+  await expect(results).toContainText('-53.000%');
+  await price.fill('100');
+  await expect(results).toBeEmpty();
+  await expect(status).toBeEmpty();
+  await calculate.click();
+  await expect(results).toContainText('-6.000%');
+  await price.fill('0'); await calculate.click();
+  await expect(status).toContainText('finite positive');
+  await price.fill('100');
+  await expect(status).toBeEmpty();
+});
 test('new tools remain accessible and usable on narrow screens', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByText('Compare all four horizon boundaries', { exact: true }).click();
