@@ -378,6 +378,7 @@ $('undo-edit').addEventListener('click', () => {
 });
 
 // Sensitivity events
+$('sensitivity-price').addEventListener('input', () => { $('sensitivity-results').replaceChildren(); $('sensitivity-status').textContent = ''; });
 $('classification-price').addEventListener('input', () => { $('classification-results').replaceChildren(); $('classification-status').textContent = ''; });
 for (const id of ['probability-lower', 'probability-upper']) $(id).addEventListener('input', () => { $('probability-results').replaceChildren(); $('probability-status').textContent = ''; });
 $('calculate-probability-bounds').addEventListener('click', () => {
