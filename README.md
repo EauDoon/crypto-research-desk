@@ -11,7 +11,15 @@ Prepare a crypto research brief, track what its forecast said, and compare it wi
 
 ## Quick start
 
-**To set up the research team in your assistant, copy this:**
+**In Claude Code, install the plugin.** It adds the Chief's skills and the five read-only specialists:
+
+```text
+/plugin install crypto-research-desk --marketplace EauDoon/crypto-research-desk
+```
+
+Then ask in plain words: "Give me a four-horizon forecast for ETH as of now, and have Risk challenge it."
+
+**In any other assistant, copy this:**
 
 ```text
 Help me set up https://github.com/EauDoon/crypto-research-desk. Read
@@ -24,7 +32,7 @@ Research Desk.” Keep it research-only: no trading or account connections.
 If independent review isn't available, disclose that; don't claim it ran.
 ```
 
-**To try the workbench without an assistant:** use Node 24.x. From the repo root:
+**To see the workbench now,** open [crypto-research-desk.vercel.app](https://crypto-research-desk.vercel.app). It starts on the DEMO and keeps your packets in your browser. To run it yourself, use Node 24.x. From the repo root:
 
 ```sh
 npm ci --ignore-scripts
@@ -46,12 +54,19 @@ Open the local URL printed by the server (usually `http://127.0.0.1:4173`). Insp
 
 Use only the roles the question needs. Material forecasts, opportunities and portfolio conclusions require independent risk review. A named-ticker forecast keeps separate probabilities for 12 hours, 24 hours, 3 days and 7 days. Missing data stays unknown. A recorded review is self-reported, not proof of the reviewer's independence.
 
-## Check a packet
+## From lane records to a chart
 
-```sh
-npm run check:packet -- examples/demo-packet.json
-```
+Every specialist returns a small JSON record. These commands check the records, join them and open the result. They run offline once `npm ci --ignore-scripts` has installed the checker.
 
-The result checks the packet's structure, not its forecast accuracy. Review the sources and cutoff before relying on a number. Export the packet to retain it. The [forecast register](docs/FORECAST-REGISTER.md) explains how to record outcomes and resolve disagreements without rewriting the original forecast.
+| Command | What it does |
+| --- | --- |
+| `npm run horizon:math -- --price 100 --vol 60 --cutoff 2026-09-10T12:00:00Z --table` | Gives a neutral baseline for 12 hours, 24 hours, 3 days and 7 days from a price and a volatility |
+| `npm run check:specialist -- quant_portfolio examples/desk-run/quant.json` | Checks one lane record: schema, dates, sums and sources |
+| `npm run assemble:packet -- --help` | Joins checked records into one packet, and refuses a failed lane or a second cutoff |
+| `npm run check:packet -- examples/demo-packet.json` | Checks a finished packet and lists every gap |
 
-[Frozen research charter](AGENTS.md) · [Host setup](STAND-UP.md) · [Workbench guide](docs/WORKBENCH.md) · [Skill catalog](docs/SKILLS.md) · [MIT License](LICENSE)
+[examples/desk-run](examples/desk-run/README.md) is a complete invented run you can assemble and import into the workbench.
+
+A check covers the structure of a packet. It says nothing about forecast accuracy, so review the sources and the cutoff before you rely on a number. The [forecast register](docs/FORECAST-REGISTER.md) records what happened afterwards without rewriting the original forecast.
+
+[Frozen research charter](AGENTS.md) · [Host setup](STAND-UP.md) · [Workbench guide](docs/WORKBENCH.md) · [Skill catalog](docs/SKILLS.md) · [Source guide](docs/SOURCES.md) · [MIT License](LICENSE)

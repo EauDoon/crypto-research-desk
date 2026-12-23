@@ -1,0 +1,19 @@
+{
+  "kind": "synthetic",
+  "preparedBy": "Example desk",
+  "asset": {
+    "symbol": "DEMO",
+    "name": "Demonstration asset",
+    "quoteCurrency": "USD",
+    "venue": "Fictional reference venue"
+  },
+  "reference": {
+    "price": 100,
+    "timezone": "UTC"
+  },
+  "review": {
+    "reviewer": "Example independent reviewer",
+    "reviewedAt": "2026-09-10T12:50:00Z",
+    "reviewedEverySource": true
+  }
+}

@@ -57,8 +57,9 @@ class SkillPackTests(unittest.TestCase):
                 self.assertIsNotNone(FRONT_MATTER.search(text), "front matter")
                 self.assertEqual(FRONT_MATTER.search(text).group(1), skill.parent.name, "front-matter name")
                 self.assertEqual(len(LANE.findall(text)), 1, "exactly one Lane line")
-                self.assertEqual(HEADING.findall(text), ["Procedure", "Do not", "Authority"], "section order")
+                self.assertEqual(HEADING.findall(text), ["Procedure", "Record", "Example", "Do not", "Authority"], "section order")
                 self.assertIn(AUTHORITY, text, "shared Authority line")
+                self.assertRegex(text.splitlines()[2], r" Use (when|on|for) .+ Research only\.$", "the description says when to use the skill")
 
     def test_catalogue_and_skill_pack_agree(self) -> None:
         rows = catalogued_lanes()

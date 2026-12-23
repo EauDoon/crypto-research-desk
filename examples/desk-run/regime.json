@@ -1,0 +1,32 @@
+{
+  "summary": "EXAMPLE. Signals disagree, so the regime reads transition.",
+  "classification": "transition",
+  "cutoff": "2026-09-10T12:00:00Z",
+  "facts": [
+    {
+      "claim": "DEMO/USD reference 100.00, mid of the best bid and ask.",
+      "kind": "fact",
+      "source": "https://api.example.com/v1/ticker?pair=DEMO-USD",
+      "asOf": "2026-09-10T11:58:12Z"
+    },
+    {
+      "claim": "11 of 20 frozen constituents (55%) closed above their 50-day average, down from 70% 20 days earlier.",
+      "kind": "calculation",
+      "asOf": "2026-09-10T00:00:00Z"
+    }
+  ],
+  "unknowns": [
+    "Fund flows for 09-09-2026 were not final at the cutoff."
+  ],
+  "sources": [
+    {
+      "title": "EXAMPLE. Fictional DEMO/USD ticker",
+      "url": "https://api.example.com/v1/ticker?pair=DEMO-USD",
+      "type": "primary",
+      "publishedAt": "2026-09-10T11:58:10Z",
+      "capturedAt": "2026-09-10T11:58:12Z",
+      "claim": "DEMO/USD mid price is 100.00.",
+      "excerpt": "bid 99.99, ask 100.01"
+    }
+  ]
+}

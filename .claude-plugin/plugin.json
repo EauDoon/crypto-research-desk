@@ -1,0 +1,30 @@
+{
+  "name": "crypto-research-desk",
+  "displayName": "Crypto Research Desk",
+  "version": "2.10.0",
+  "description": "Research-only crypto desk: a Chief that routes the question, five read-only specialists, and an independent risk gate. Dated evidence, four-horizon price ranges, visible unknowns. It never trades and never asks for credentials.",
+  "author": { "name": "EauDoon", "url": "https://github.com/EauDoon" },
+  "homepage": "https://crypto-research-desk.vercel.app",
+  "repository": "https://github.com/EauDoon/crypto-research-desk",
+  "license": "MIT",
+  "keywords": ["crypto", "research", "defi", "risk", "forecasting"],
+  "skills": [
+    "./.agents/skills/crypto-fund-research",
+    "./.agents/skills/routing",
+    "./.agents/skills/cutoff-freeze",
+    "./.agents/skills/retrieved-as-data",
+    "./.agents/skills/conflict-ledger",
+    "./.agents/skills/ledger-hygiene",
+    "./.agents/skills/incomplete-honest",
+    "./.agents/skills/research-states",
+    "./.agents/skills/eval-before-delivery",
+    "./.agents/skills/delivery-gate"
+  ],
+  "agents": [
+    "./.agents/workers/market_regime.md",
+    "./.agents/workers/fundamental_onchain.md",
+    "./.agents/workers/opportunity_scout.md",
+    "./.agents/workers/quant_portfolio.md",
+    "./.agents/workers/risk_officer.md"
+  ]
+}

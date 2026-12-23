@@ -1,6 +1,6 @@
 {
   "name": "crypto-research-desk",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "private": true,
   "type": "module",
   "description": "An offline packet workbench and forecast audit register for evidence-led crypto research.",
@@ -10,20 +10,23 @@
     "dev": "node tools/serve.mjs",
     "preview": "node tools/serve.mjs --dist",
     "test": "node --test tests/*.test.mjs",
-    "check": "npm run check:version && node tools/check-syntax.mjs && npm test && npm run build",
+    "check": "npm run check:version && node tools/sync-skills.mjs --check && node tools/check-syntax.mjs && npm test && npm run build",
     "pretest:browser": "npm run build",
     "test:browser": "playwright test",
     "pretest:production": "npm run build",
     "test:production": "playwright test --config playwright.production.config.mjs",
     "check:specialist": "node tools/check-specialist.mjs",
     "check:packet": "node tools/check-packet.mjs",
+    "assemble:packet": "node tools/assemble-packet.mjs",
+    "horizon:math": "node tools/horizon-math.mjs",
+    "sync:skills": "node tools/sync-skills.mjs",
     "freeze:receipt": "node tools/freeze-receipt.mjs",
     "check:version": "node tools/check-version.mjs",
     "forecast:register": "node tools/forecast-register.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.64.1",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
     "ajv": "8.20.0"
   }
 }

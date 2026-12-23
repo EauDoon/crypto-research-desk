@@ -15,8 +15,7 @@ LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 
 def directives(skill_text: str) -> list[str]:
     """Procedure steps and fail-modes a spawn file has to reproduce."""
-    procedure, _, do_not = skill_text.partition("## Do not")
-    lines = [line.strip() for line in procedure.splitlines() + do_not.splitlines()]
+    lines = [line.strip() for line in skill_text.splitlines()]
     return [LINK.sub(r"\1", line) for line in lines if DIRECTIVE.match(line)]
 
 
