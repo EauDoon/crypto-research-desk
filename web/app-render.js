@@ -21,7 +21,7 @@ import {
   field, numericInput,
 } from './app-state.js';
 import {
-  $, element, setText, announce, issuesMessage, validationError, validationSignature,
+  $, element, setText, dateInto, announce, issuesMessage, validationError, validationSignature,
   supportsPageMarginIdentity, listInto, svgNode, monitorHorizontalOverflow, display,
 } from './app-utils.js';
 
@@ -34,20 +34,20 @@ export function renderChart(now) {
   const synthetic = packet.kind === 'synthetic';
   // Derive the chart-badge state once. The text and the class are
   // independent today: a synthetic-but-complete packet reads
-  // "SAMPLE THRESHOLDS" with the amber class, while a non-synthetic and
-  // complete packet reads "SUBMITTED THRESHOLDS" with the teal class.
+  // "Sample thresholds" with the amber class, while a non-synthetic and
+  // complete packet reads "Submitted thresholds" with the teal class.
   // Branch on the same condition in both places so a future maintainer
   // cannot drift the two.
   const chartState = thresholds.length === 4
     ? (synthetic ? 'sample' : 'submitted')
     : 'withheld';
   setText('chart-badge',
-    chartState === 'sample' ? 'SAMPLE THRESHOLDS'
-    : chartState === 'submitted' ? 'SUBMITTED THRESHOLDS'
-    : 'WITHHELD');
+    chartState === 'sample' ? 'Sample thresholds'
+    : chartState === 'submitted' ? 'Submitted thresholds'
+    : 'Withheld');
   $('chart-badge').className = 'tag ' + (chartState === 'withheld' || chartState === 'sample' ? 'amber' : 'teal');
   setText('chart-reference', (packet.asset.symbol || 'UNKNOWN') + ' · Reference ' + formatPrice(packet.reference.price)
-    + ' ' + packet.asset.quoteCurrency + ' · ' + formatDate(packet.reference.capturedAt, packet.reference.timezone));
+    + ' ' + packet.asset.quoteCurrency + ' · ' + formatDate(packet.reference.capturedAt, packet.reference.timezone).split(' (UTC')[0]);
   if (thresholds.length !== 4) {
     const empty = element('div', undefined, 'chart-empty');
     empty.append(element('h3', 'Chart withheld'), element('p',
@@ -66,17 +66,22 @@ export function renderChart(now) {
       + thresholds.map(item => item.id + ': bear ceiling ' + formatPrice(item.bearBaseBoundary)
         + ', bull floor ' + formatPrice(item.baseBullBoundary)).join('; ')
       + '. Reference ' + formatPrice(packet.reference.price) + ' ' + packet.asset.quoteCurrency + '.'));
-  for (let index = 0; index <= 4; index++) {
-    const value = low + ((high - low) * index / 4);
-    // Pick one notation strategy per chart and use it for every gridline.
-    // The previous logic mixed compact (>= 10k), exponential (< 0.01), and
-    // fixed (everything else) within the same chart, which could make the
-    // labels jump notation across one gridline.
+  // Gridlines fall on round prices: a step of 1, 2, 2.5 or 5 times a power of ten.
+  const rough = (high - low) / 5, power = 10 ** Math.floor(Math.log10(rough));
+  const factor = [1, 2, 2.5, 5, 10].find(candidate => candidate * power >= rough), step = factor * power;
+  const first = Math.ceil(low / step);
+  // Every digit down to the last one the step changes, so a label is the exact price of its line.
+  const digits = Math.min(15, Math.max(3, Math.floor(Math.log10(high)) - Math.floor(Math.log10(power)) + (factor === 2.5 ? 2 : 1)));
+  for (let line = 0; line < 7; line++) {
+    const value = (first + line) * step;
+    if (!(value <= high)) break;
+    // Pick one notation strategy per chart and use it for every gridline, so
+    // the labels never jump notation from one line to the next.
     const tick = high >= 10000
-      ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format(value)
+      ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: digits }).format(value)
       : high < 0.01
-        ? value.toExponential(2)
-        : String(Number(value.toPrecision(4)));
+        ? value.toExponential(digits - 1)
+        : String(Number(value.toPrecision(Math.max(4, digits))));
     svg.append(svgNode('line', { x1: 80, x2: 745, y1: y(value), y2: y(value), class: 'grid-line' }),
       svgNode('text', { x: 65, y: y(value) + 4, 'text-anchor': 'end' }, tick));
   }
@@ -201,7 +206,7 @@ export function renderSources() {
   const count = visible.size;
   setText('source-results', count + ' of ' + packet.sources.length + ' sources match. Exports and printing retain all sources.');
   $('source-list').replaceChildren();
-  setText('source-count', packet.sources.length + ' SOURCE RECORD' + (packet.sources.length === 1 ? '' : 'S'));
+  setText('source-count', packet.sources.length + ' source record' + (packet.sources.length === 1 ? '' : 's'));
   if (!packet.sources.length) $('source-list').append(element('p', 'UNKNOWN. No source records have been supplied.', 'small-copy'));
   for (const [index, source] of packet.sources.entries()) {
     const article = element('article', undefined, 'source-item'), content = element('div');
@@ -219,10 +224,10 @@ export function renderSources() {
     printUrl.setAttribute('aria-hidden', 'true');
     title.append(link, printUrl);
     article.setAttribute('aria-labelledby', title.id);
-    heading.append(title, element('span', source.type.toUpperCase(), 'tag'),
+    heading.append(title, element('span', source.type === 'primary' ? 'Primary' : 'Secondary', 'tag'),
       element('span', new URL(sourceUrl).hostname, 'source-host'));
     const details = element('details'); details.append(element('summary', 'Supplied excerpt (' + source.id + ')'), element('blockquote', source.excerpt));
-    const editSource = element('button', 'Edit this source', 'button small subtle');
+    const editSource = element('button', 'Edit this source', 'subtle');
     editSource.type = 'button'; editSource.id = 'edit-source-' + source.id;
     editSource.setAttribute('aria-label', 'Edit this source: ' + source.id);
     editSource.addEventListener('click', () => {
@@ -230,7 +235,7 @@ export function renderSources() {
       const target = field('source-' + index + '-claim');
       target.focus({ preventScroll: true }); revealEditorTarget(target);
     });
-    const copyCitation = element('button', 'Copy source citation', 'button small subtle');
+    const copyCitation = element('button', 'Copy source citation', 'subtle');
     copyCitation.type = 'button'; copyCitation.setAttribute('aria-label', 'Copy source citation: ' + source.id);
     copyCitation.addEventListener('click', async () => {
       copyCitation.disabled = true;
@@ -241,7 +246,7 @@ export function renderSources() {
     content.append(heading, element('p', source.claim), details, editSource, copyCitation);
     const dates = element('dl', undefined, 'source-dates');
     for (const [key, label] of [['publishedAt', 'Published'], ['capturedAt', 'Captured']]) {
-      const item = element('div'); item.append(element('dt', label), element('dd', formatDate(source[key]))); dates.append(item);
+      const item = element('div'); item.append(element('dt', label), dateInto(element('dd'), formatDate(source[key]))); dates.append(item);
     }
     article.append(content, dates); $('source-list').append(article);
   }
@@ -260,7 +265,7 @@ export function render(updateContent = true, now = Date.now()) {
   if (!report.chartEligible) clearSensitivity();
   setLastValidation(validationSignature(report));
   const synthetic = packet.kind === 'synthetic';
-  setText('provenance-tag', synthetic ? 'SYNTHETIC EXAMPLE' : 'UNVERIFIED RESEARCH');
+  setText('provenance-tag', synthetic ? 'Synthetic example' : 'Unverified research');
   setText('provenance-text', synthetic
     ? 'Fictional inputs and a fictional review. This is an interface example, not a market forecast.'
     : origin + '. Supplied evidence and review identity have not been authenticated. This app does not fetch live data.');
@@ -274,7 +279,7 @@ export function render(updateContent = true, now = Date.now()) {
   document.documentElement.dataset.printIdentity = printIdentity;
   setText('venue', packet.asset.venue);
   setText('reference-price', formatPrice(packet.reference.price) + ' ' + packet.asset.quoteCurrency);
-  setText('reference-time', formatDate(packet.reference.capturedAt, packet.reference.timezone));
+  dateInto($('reference-time'), formatDate(packet.reference.capturedAt, packet.reference.timezone));
   setText('probability-basis', packet.method.basis);
   setText('thesis', packet.thesis); setText('countercase', packet.disconfirmingEvidence);
   setText('invalidation', packet.invalidation); setText('liquidity', packet.liquidity);
@@ -312,7 +317,7 @@ export function render(updateContent = true, now = Date.now()) {
     'A complete structure does not establish evidence truth, reliable probabilities, or an authentic independent review.');
   setText('review-status', reviewLabels[packet.riskReview.status]);
   setText('reviewer', packet.riskReview.reviewer);
-  setText('reviewed-at', formatDate(packet.riskReview.reviewedAt));
+  dateInto($('reviewed-at'), formatDate(packet.riskReview.reviewedAt));
   setText('review-notes', packet.riskReview.notes);
   $('assertion-record').replaceChildren(...packet.riskReview.assertions.map(assertion => {
     const div = element('div', undefined, 'assertion-summary');
@@ -335,7 +340,7 @@ export function renderRepairs(now) {
   const queue = repairQueue(packet, now);
   $('repair-list').replaceChildren(...queue.map(item => {
     const li = element('li');
-    const button = element('button', item.path + ': ' + item.message, 'button small subtle repair-action');
+    const button = element('button', item.path + ': ' + item.message, 'subtle repair-action');
     button.type = 'button';
     button.addEventListener('click', () => {
       openEditor('details');

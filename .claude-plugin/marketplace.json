@@ -1,0 +1,8 @@
+{
+  "name": "eaudoon-crypto-research-desk",
+  "description": "The Crypto Research Desk plugin, served from its own repository.",
+  "owner": { "name": "EauDoon", "url": "https://github.com/EauDoon" },
+  "plugins": [
+    { "name": "crypto-research-desk", "source": "./", "category": "research" }
+  ]
+}

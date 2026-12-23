@@ -6,6 +6,27 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-23
+
+### Added
+
+- Install the desk as a plugin: `.claude-plugin/` holds the manifest and marketplace entry for all 45 LLM skills.
+- `npm run horizon:math` gives a neutral baseline for the four horizons from a price and a volatility.
+- `npm run assemble:packet` joins checked lane records into one packet. It refuses a failed lane, a second cutoff, or a review of another cutoff.
+- `examples/desk-run/` is a complete invented run, from lane records to an importable packet.
+- `docs/SOURCES.md` lists public sources for each lane, with what each one can and cannot show.
+- A sample register at `/registry.html?sample` shows scored, disputed and unobserved forecasts, a study, a trial and a follow-up. It keeps its own database, away from your register.
+- An empty register now explains its first three steps.
+- The route map has a fifth route, asset diligence.
+- All pages have a dark theme that follows the system setting.
+
+### Changed
+
+- All 44 lane skills now carry the method, formulas, checks, a worked example and the exact record to return.
+- The workbench, register, route map and missing page share one design. Exports sit in one menu, the section links follow your position, and the chart gridlines sit on round prices.
+- Dates in the workbench, printed packets and exported briefs read as `20 Aug 2026`. The exact ISO instant stays beside them. Packet, receipt and register file formats are unchanged.
+- Browser tests use Playwright 1.66.1, which includes the fix for Firefox pages that crashed under 1.65.1.
+
 - Sealed study scorecards compare each forecast probability with its observed frequency at the selected cutoff. Missing outcomes or conflicting prices for the same close withhold the frequencies.
 
 - Inspect the worksheet and retained source named in a retrospective closure at a chosen cutoff. The register and SQLite CLI flag discrepancies, missing evidence and withdrawals, and let the operator reopen the exact closure they reviewed.

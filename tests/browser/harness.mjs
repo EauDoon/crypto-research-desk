@@ -13,7 +13,7 @@ export { gotoOnce, withIsolatedPage } from './navigation.mjs';
 let builtAssets;
 function expectedAssets() {
   builtAssets ??= JSON.parse(readFileSync(new URL('../../dist/build-info.json', import.meta.url), 'utf8'))
-    .files.filter(name => HASHED_ASSET.test(name) && !/^(?:app-atlas|atlas|registry|app-registry|forecast-ledger|forecast-sources|forecast-coverage|forecast-targets|forecast-studies|packet-outcomes)\./.test(name)).map(name => '/' + name);
+    .files.filter(name => HASHED_ASSET.test(name) && !/^(?:app-atlas|atlas|registry|app-registry|forecast-ledger|forecast-sources|forecast-coverage|forecast-sample|forecast-targets|forecast-studies|packet-outcomes)\./.test(name)).map(name => '/' + name);
   return builtAssets;
 }
 
@@ -21,6 +21,15 @@ function expectedAssets() {
 // asset of this build was actually served.
 export function navigate(page, options = {}) {
   return navigateWithEvidence(page, { ...options, expectedAssets: expectedAssets() });
+}
+
+// The export controls sit in a menu. Opens it when the control is inside and hidden.
+export async function reveal(page, selector) {
+  const control = page.locator(selector);
+  if (await control.evaluate(node => Boolean(node.closest('[popover]:not(:popover-open)')))) {
+    await page.locator('#open-exports').click();
+  }
+  return control;
 }
 
 // One accessibility bar for every spec, including the live production smoke.

@@ -1,0 +1,44 @@
+{
+  "summary": "EXAMPLE. The 2.0 release could raise use. Holder revenue is still zero.",
+  "name": "Demonstration asset",
+  "cutoff": "2026-09-10T12:00:00Z",
+  "thesis": "The 2.0 release lowers fees and could raise use of the network within the 7-day window.",
+  "disconfirmingEvidence": "Use did not change after the last two releases, and holders receive no revenue today.",
+  "invalidation": "The release is delayed past 12-09-2026, or daily transactions stay inside their 30-day range three days after activation.",
+  "liquidity": "Spread 2 basis points on one fictional venue. Bid depth within 2% of the best bid 310,000 USD, ask depth 275,000 USD, captured once.",
+  "facts": [
+    {
+      "claim": "The 2.0 release is scheduled for 12-09-2026 at 14:00 UTC.",
+      "kind": "fact",
+      "source": "https://example.org/demo/releases/2.0",
+      "asOf": "2026-09-10T11:20:00Z"
+    }
+  ],
+  "risks": [
+    "The release can slip or fail to activate.",
+    "Depth was read once on one venue, so an exit under stress is untested."
+  ],
+  "unknowns": [
+    "The share of holders that has upgraded is not published."
+  ],
+  "sources": [
+    {
+      "title": "EXAMPLE. Fictional DEMO release notice",
+      "url": "https://example.org/demo/releases/2.0",
+      "type": "primary",
+      "publishedAt": "2026-09-08T09:00:00Z",
+      "capturedAt": "2026-09-10T11:20:00Z",
+      "claim": "The DEMO 2.0 release is scheduled for 12-09-2026.",
+      "excerpt": "Activation is planned for 12-09-2026 at 14:00 UTC."
+    },
+    {
+      "title": "EXAMPLE. Fictional DEMO/USD order book",
+      "url": "https://api.example.com/v1/book?pair=DEMO-USD",
+      "type": "primary",
+      "publishedAt": "2026-09-10T11:55:00Z",
+      "capturedAt": "2026-09-10T11:55:03Z",
+      "claim": "Bid depth within 2% of the best bid is 310,000 USD.",
+      "excerpt": "bid depth 310000, ask depth 275000"
+    }
+  ]
+}

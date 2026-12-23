@@ -32,7 +32,7 @@ export function renderSourceEditor(sources) {
   $('source-editor-list').replaceChildren(...sources.map((source, index) => {
     const group = element('fieldset', undefined, 'source-editor');
     group.append(element('legend', 'Source ' + (index + 1)));
-    const remove = element('button', 'Remove source', 'button small subtle');
+    const remove = element('button', 'Remove source', 'subtle');
     remove.type = 'button'; remove.dataset.removeSource = String(index);
     remove.setAttribute('aria-label', 'Remove source ' + (index + 1));
     const grid = element('div', undefined, 'form-grid');

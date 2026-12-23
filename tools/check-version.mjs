@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 // Keeps every version surface in agreement. Node built-ins only.
 //   package.json "version"  the repository and workbench release, tagged vX.Y.Z
 //   package-lock.json       both version fields mirror package.json
+//   .claude-plugin/plugin.json  the installable plugin carries the same release
 //   VERSION                 the frozen research core, tagged core-vX.Y.Z
 //   CHANGELOG.md            '## [Unreleased]' first, then releases newest first;
 //                           the newest release is the package.json version
@@ -20,7 +21,7 @@ const UNRELEASED = '## [Unreleased]';
 const usage = [
   'Usage: node tools/check-version.mjs [--tag NAME | --notes X.Y.Z]',
   '',
-  '  (no flag)      check package.json, package-lock.json, VERSION and CHANGELOG.md agree',
+  '  (no flag)      check package.json, package-lock.json, plugin.json, VERSION and CHANGELOG.md agree',
   '  --tag NAME     also accept NAME only as vX.Y.Z for the package.json release',
   '                 or core-vX.Y.Z for the VERSION research core',
   '  --notes X.Y.Z  print the CHANGELOG.md section for that release',
@@ -77,7 +78,7 @@ export function checkVersions(root = projectRoot) {
     try { return JSON.parse(text); } catch { problems.push(name + ' is not valid JSON.'); return null; }
   };
 
-  const pkg = json('package.json'), lock = json('package-lock.json');
+  const pkg = json('package.json'), lock = json('package-lock.json'), plugin = json('.claude-plugin/plugin.json');
   const packageVersion = pkg?.version;
   if (pkg && !(typeof packageVersion === 'string' && RELEASE_VERSION.test(packageVersion))) {
     problems.push('package.json version must be a release version X.Y.Z; found ' + JSON.stringify(packageVersion) + '.');
@@ -85,6 +86,10 @@ export function checkVersions(root = projectRoot) {
   if (pkg && lock) {
     if (lock.version !== packageVersion) problems.push('package-lock.json version ' + JSON.stringify(lock.version) + ' differs from package.json ' + JSON.stringify(packageVersion) + '.');
     if (lock.packages?.['']?.version !== packageVersion) problems.push('package-lock.json packages[""].version ' + JSON.stringify(lock.packages?.['']?.version) + ' differs from package.json ' + JSON.stringify(packageVersion) + '.');
+  }
+
+  if (pkg && plugin && plugin.version !== packageVersion) {
+    problems.push('.claude-plugin/plugin.json version ' + JSON.stringify(plugin.version) + ' differs from package.json ' + JSON.stringify(packageVersion) + '.');
   }
 
   const versionText = read('VERSION');
@@ -171,7 +176,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else if (mode === 'tag') {
       process.stdout.write('Tag ' + args[1] + ' matches ' + (args[1].startsWith('core-') ? 'the VERSION research core.' : 'package.json, package-lock.json and CHANGELOG.md.') + '\n');
     } else {
-      process.stdout.write('Versions agree: repository release ' + result.packageVersion + ' (package.json, package-lock.json, CHANGELOG.md); research core '
+      process.stdout.write('Versions agree: repository release ' + result.packageVersion + ' (package.json, package-lock.json, plugin.json, CHANGELOG.md); research core '
         + result.coreVersion + ' (VERSION).\n');
     }
   }

@@ -1,4 +1,4 @@
-import { test, expect, checkAccessibility, navigate, gotoOnce, withIsolatedPage } from './harness.mjs';
+import { test, expect, checkAccessibility, navigate, gotoOnce, withIsolatedPage, reveal } from './harness.mjs';
 import { examplePacket } from '../../web/example.js';
 import { MAX_PACKET_BYTES, blankPacket } from '../../web/packet.js';
 
@@ -25,7 +25,7 @@ async function fullEditor(page) {
 }
 async function exported(page, selector) {
   const pending = page.waitForEvent('download');
-  await page.locator(selector).click();
+  await (await reveal(page, selector)).click();
   const download = await pending;
   const stream = await download.createReadStream();
   const chunks = [];
@@ -39,9 +39,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the default view is explicitly synthetic, local, and accessible', async ({ page }) => {
-  await expect(page.locator('#provenance-tag')).toHaveText('SYNTHETIC EXAMPLE');
+  await expect(page.locator('#provenance-tag')).toHaveText('Synthetic example');
   await expect(page.locator('#chart-area svg')).toBeVisible();
-  await expect(page.locator('#chart-badge')).toHaveText('SAMPLE THRESHOLDS');
+  await expect(page.locator('#chart-badge')).toHaveText('Sample thresholds');
   await expect(page.locator('#remember-packet')).not.toBeChecked();
   expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBeNull();
   await expect(page.locator('#assertion-record .assertion-summary')).toHaveCount(5);
@@ -320,7 +320,7 @@ test('unsafe links and incorrect probabilities are rejected without a network re
   unsafe.horizons[0].scenarios[0].probability = 25.000000005;
   await importText(page, JSON.stringify(unsafe));
   await expect(page.locator('#app-error')).toContainText('decimal places');
-  await expect(page.locator('#provenance-tag')).toHaveText('SYNTHETIC EXAMPLE');
+  await expect(page.locator('#provenance-tag')).toHaveText('Synthetic example');
 });
 
 test('imported prose stays inert and submitted reviews remain explicitly unverified', async ({ page }) => {
@@ -330,9 +330,9 @@ test('imported prose stays inert and submitted reviews remain explicitly unverif
   await expect(page.locator('#thesis')).toHaveText(packet.thesis);
   await expect(page.locator('#thesis img')).toHaveCount(0);
   expect(await page.evaluate(() => window.pwned)).toBeUndefined();
-  await expect(page.locator('#provenance-tag')).toHaveText('UNVERIFIED RESEARCH');
+  await expect(page.locator('#provenance-tag')).toHaveText('Unverified research');
   await expect(page.locator('#provenance-text')).toContainText('have not been authenticated');
-  await expect(page.locator('#chart-badge')).toHaveText('SUBMITTED THRESHOLDS');
+  await expect(page.locator('#chart-badge')).toHaveText('Submitted thresholds');
   await expect(page.locator('#source-list a').first()).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(page.locator('#source-list a').first()).toHaveAccessibleName(/opens in a new tab/);
   await expect(page.locator('.source-host').first()).toHaveText('www.iana.org');
@@ -369,7 +369,7 @@ test('raw packet JSON can be copied locally without changing the open record', a
       value: { writeText: async text => { window.copiedPacket = text; } },
     });
   });
-  await page.locator('#copy-json').click();
+  await (await reveal(page, '#copy-json')).click();
   expect(JSON.parse(await page.evaluate(() => window.copiedPacket))).toEqual(examplePacket());
   await expect(page.locator('#notice')).toContainText('Raw JSON copied locally');
   await expect(page.locator('#asset-symbol')).toHaveText('DEMO');
@@ -943,7 +943,11 @@ test('source excerpt toggles keep a 24 px target at every width (WCAG 2.5.8)', a
 });
 
 test('scroll hints follow measured chart and table overflow after resizing', async ({ page }) => {
-  for (const width of [768, 1000]) {
+  for (const width of [768, 1000, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect(page.locator('#chart-area .scroll-hint')).toBeHidden();
+  }
+  for (const width of [390, 600]) {
     await page.setViewportSize({ width, height: 1000 });
     const chart = page.locator('#chart-scroll');
     await expect.poll(() => chart.evaluate(node => node.scrollWidth > node.clientWidth + 1)).toBe(true);
@@ -963,7 +967,8 @@ test('short desktop sidebars scroll the final keyboard action into view', async 
   const sidebar = page.locator('.sidebar');
   expect(await sidebar.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
   await page.locator('.brand').focus();
-  for (let index = 0; index < 6; index++) await page.keyboard.press('Tab');
+  const links = await sidebar.locator('nav a').count();
+  for (let index = 0; index <= links; index++) await page.keyboard.press('Tab');
   const repository = page.locator('.repository-link');
   await expect(repository).toBeFocused();
   await expect(repository).toBeInViewport();

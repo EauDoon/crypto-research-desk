@@ -9,8 +9,10 @@ function readyDocument(state) {
     state.nativeEvents?.includes('domcontentloaded') && state.nativeEvents.includes('load') &&
     state.symbol === 'DEMO' && state.hasChart === true && state.assertionCount === 5 &&
     state.modulePath?.startsWith('/app.') && HASHED_ASSET.test(state.modulePath.slice(1)) &&
-    state.stylesheets?.length === 1 && state.stylesheets[0].path.startsWith('/styles.') &&
-    HASHED_ASSET.test(state.stylesheets[0].path.slice(1)) && state.stylesheets[0].rules > 0;
+    state.stylesheets?.length === 2 && ['/theme.', '/styles.'].every((prefix, index) => {
+      const { path, rules } = state.stylesheets[index];
+      return path.startsWith(prefix) && HASHED_ASSET.test(path.slice(1)) && rules > 0;
+    });
 }
 
 // Observed in CI with Playwright 1.62.1; see microsoft/playwright#42183.
@@ -21,7 +23,7 @@ export function isFirefoxStartupRace(evidence) {
       responses.some(response => response.status !== 200)) return false;
   const paths = new Set(responses.map(response => response.path));
   if (paths.size !== responses.length) return false;
-  if (!paths.has('/') || !paths.has(documentState.modulePath) || !paths.has(documentState.stylesheets[0].path)) return false;
+  if (!paths.has('/') || !paths.has(documentState.modulePath) || documentState.stylesheets.some(sheet => !paths.has(sheet.path))) return false;
   // Every hashed asset emitted by the current build must be present. The caller
   // supplies that list; without it the navigation is never treated as recovered.
   if (!Array.isArray(expectedAssets) || !expectedAssets.length) return false;
@@ -150,7 +152,7 @@ export async function navigate(page, { reload = false, expectedAssets, settleMs 
     assert.ok(readyDocument(recovered), 'recovered navigation document');
     assert.notEqual(recovered.documentId, evidence.documentState.documentId, 'recovered navigation must create a new document');
     assert.equal(recovered.modulePath, evidence.documentState.modulePath, 'recovered navigation module identity');
-    assert.equal(recovered.stylesheets[0].path, evidence.documentState.stylesheets[0].path, 'recovered navigation stylesheet identity');
+    assert.deepEqual(recovered.stylesheets, evidence.documentState.stylesheets, 'recovered navigation stylesheet identity');
   } finally {
     for (const [event, listener] of Object.entries(listeners)) page.off(event, listener);
   }

@@ -1,0 +1,44 @@
+{
+  "cutoff": "2026-09-10T12:00:00Z",
+  "verdict": "WARN",
+  "delivery": "deliver_with_warning",
+  "notes": "EXAMPLE. Recomputed all four baselines from the frozen price and volatility, and they match. Reopened the release notice. Same model family as the producers.",
+  "unknowns": [],
+  "assertions": [
+    {
+      "id": "authority",
+      "result": "PASS",
+      "severity": "low",
+      "evidence": "No order, size, entry or credential language in the packet.",
+      "repair": ""
+    },
+    {
+      "id": "evidence",
+      "result": "PASS",
+      "severity": "low",
+      "evidence": "All four sources are primary for their claims and captured before the cutoff.",
+      "repair": ""
+    },
+    {
+      "id": "scenarios",
+      "result": "PASS",
+      "severity": "low",
+      "evidence": "Four horizons from one cutoff, each totals 100%. The largest move from the baseline is 11 points and has a stated reason.",
+      "repair": ""
+    },
+    {
+      "id": "liquidity",
+      "result": "WARN",
+      "severity": "medium",
+      "evidence": "Depth was captured once, on one venue.",
+      "repair": "Capture both sides again at least 12 hours later, and on a second venue."
+    },
+    {
+      "id": "invalidation",
+      "result": "PASS",
+      "severity": "low",
+      "evidence": "The release date and the 30-day transaction range are both observable.",
+      "repair": ""
+    }
+  ]
+}

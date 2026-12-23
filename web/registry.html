@@ -6,20 +6,65 @@
   <meta name="description" content="Keep a local register of frozen forecast packets, retained observations, and retrospective reviews.">
   <title>Forecast register | Crypto Research Desk</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#10282e">
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/registry.css">
   <script src="/app-registry.js" type="module"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to forecast register</a>
-  <header><a href="/">Crypto Research Desk</a><span>Local workspace</span></header>
+  <a class="skip-link" href="#main">Skip to forecast register</a>
+  <div class="desk">
+  <aside class="sidebar" aria-label="Desk navigation">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">c<span>.</span></span>
+      <span>Crypto <span class="brand-subtitle">Research Desk</span></span><span class="visually-hidden"> home</span>
+    </a>
+    <div class="section-nav">
+      <p class="nav-label">On this page</p>
+      <nav aria-label="Page sections">
+        <a href="#queue-heading">Horizon queue</a>
+        <a href="#follow-heading">Follow-ups</a>
+        <a href="#register-heading">New forecast</a>
+        <a href="#record-heading">Record</a>
+        <a href="#studies-heading">Studies</a>
+        <a href="#trials-heading">Paired trials</a>
+        <a href="#cohorts-heading">Cohorts</a>
+        <a href="#coverage-heading">Missing outcomes</a>
+        <a href="#source-heading">Source audit</a>
+        <a href="#backup-heading">Backup</a>
+      </nav>
+    </div>
+    <div class="desk-nav">
+      <p class="nav-label">Desk tools</p>
+      <nav aria-label="Desk tools">
+        <a href="/">Workspace</a>
+        <a href="/registry.html" aria-current="page">Register</a>
+        <a href="/atlas.html">Routes</a>
+      </nav>
+    </div>
+    <div class="sidebar-bottom">
+      <p>Runs in your browser. No live feed, no account connections, no execution.</p>
+      <a class="repository-link" href="https://github.com/EauDoon/crypto-research-desk">Project on GitHub</a>
+    </div>
+  </aside>
   <main id="main">
     <h1>Forecast register</h1>
-    <p class="intro">Freeze a packet, retain its horizon observations and review what happened. This register is stored in this browser profile. Export a backup to keep it.</p>
+    <p class="intro">Freeze a packet, record what the market did at each horizon and score the forecast. The register is stored in this browser profile. Export a backup to keep it.</p>
+    <p id="sample-banner" class="sample-banner" hidden><strong>Sample register.</strong> Every forecast, price and person here is fictional. It is rebuilt each time you open it, and it never touches your own register. <a href="/registry.html">Open your register</a></p>
     <p id="status" role="status" tabindex="-1">Opening local storage…</p>
     <p id="error" role="alert" tabindex="-1" hidden></p>
     <noscript>Enable JavaScript to open the local register.</noscript>
     <div id="workspace" hidden>
-      <section aria-labelledby="queue-heading">
+      <section id="first-run" class="panel first-run" aria-labelledby="first-run-heading" hidden>
+        <h2 id="first-run-heading">Start your register</h2>
+        <ol>
+          <li><strong>Export a packet bundle</strong> from the <a href="/">research workspace</a>, in the Export menu.</li>
+          <li><strong><a href="#register-heading">Register the forecast</a></strong> before its first horizon closes. The register freezes the packet and the time.</li>
+          <li><strong>Record an observation</strong> when a horizon closes. The register scores it and keeps the source.</li>
+        </ol>
+        <p>To see a register with scores, a dispute, a study and a follow-up first, <a href="/registry.html?sample">open the sample register</a>.</p>
+      </section>
+      <section class="panel" aria-labelledby="queue-heading">
         <div class="section-bar">
           <h2 id="queue-heading">Horizon queue</h2>
           <form id="filter">
@@ -30,7 +75,7 @@
         <p id="summary"></p>
         <div id="queue"></div>
       </section>
-      <section aria-labelledby="follow-heading">
+      <section class="panel" aria-labelledby="follow-heading">
         <div class="section-bar"><h2 id="follow-heading">Retrospective follow-ups</h2>
           <label>Filter follow-ups<select id="follow-filter">
             <option value="all">All follow-ups</option><option value="open">Open</option><option value="assigned">Assigned</option>
@@ -70,7 +115,7 @@
           </form>
         </div>
       </section>
-      <section aria-labelledby="register-heading" data-current>
+      <section class="panel" aria-labelledby="register-heading" data-current>
         <h2 id="register-heading">Register a forecast</h2>
         <p>In the workbench, choose <strong>Export packet bundle</strong>, or export the packet and its check receipt separately. Registration records the current local time.</p>
         <form id="register">
@@ -82,7 +127,7 @@
           <button>Register forecast</button>
         </form>
       </section>
-      <section aria-labelledby="record-heading" id="record" hidden>
+      <section class="panel" aria-labelledby="record-heading" id="record" hidden>
         <div class="section-bar"><h2 id="record-heading">Forecast record</h2>
           <label>Selected forecast<select id="forecast"></select></label></div>
         <p id="identity"></p>
@@ -154,7 +199,7 @@
         <h3>Retrospectives</h3><div id="reviews"></div>
         <details><summary>Event history</summary><div id="history"></div></details>
       </section>
-      <section aria-labelledby="studies-heading">
+      <section class="panel" aria-labelledby="studies-heading">
         <h2 id="studies-heading">Prospective studies</h2>
         <p>Seal a question, horizon and roster before any member’s target closes. Every member stays in the denominator. The study reports a mean Brier score once every member has a scored outcome.</p>
         <details data-current><summary>Set up a study</summary>
@@ -163,7 +208,7 @@
             <label>Study question<textarea name="question" maxlength="2000" required></textarea></label>
             <label>Study horizon<select name="horizon" required></select></label>
             <fieldset id="study-roster"><legend>Original forecasts to include</legend>
-              <p>Choose 1–128 cases of the same packet kind. Sealing fixes these choices.</p>
+              <p>Choose 1 to 128 cases of the same packet kind. Sealing fixes these choices.</p>
               <div id="study-members"></div>
             </fieldset>
             <button>Seal study</button>
@@ -185,7 +230,7 @@
           <button type="button" id="export-study">Download study scorecard</button>
         </div>
       </section>
-      <section aria-labelledby="trials-heading">
+      <section class="panel" aria-labelledby="trials-heading">
         <h2 id="trials-heading">Paired forecast trials</h2>
         <p>Seal reference and challenger forecasts before their targets close. Each pair must share the same instrument, venue, quote currency, closing instant and scenario ranges.</p>
         <details data-current><summary>Set up a paired trial</summary>
@@ -209,11 +254,11 @@
           <p id="trial-limitation"></p><button type="button" id="export-trial">Download trial scorecard</button>
         </div>
       </section>
-      <section aria-labelledby="cohorts-heading"><h2 id="cohorts-heading">Cohort audit</h2>
+      <section class="panel" aria-labelledby="cohorts-heading"><h2 id="cohorts-heading">Cohort audit</h2>
         <p>Coverage and scores count original registrations by packet kind and horizon. Compare successor records under Forecast revisions. These observations do not establish forecasting skill.</p>
         <div id="cohorts"></div><button type="button" id="report">Download as-of report</button>
       </section>
-      <section aria-labelledby="coverage-heading">
+      <section class="panel" aria-labelledby="coverage-heading">
         <h2 id="coverage-heading">Missing-outcome audit</h2>
         <p>How much could missing observations change a cohort’s mean Brier score? Run the audit at the register’s selected cutoff. Lower Brier scores are better.</p>
         <button type="button" id="run-coverage">Run coverage audit</button>
@@ -240,7 +285,7 @@
           <p id="coverage-verdict" hidden></p>
         </details>
       </section>
-      <section aria-labelledby="source-heading">
+      <section class="panel" aria-labelledby="source-heading">
         <h2 id="source-heading">Source readback audit</h2>
         <p>Check each retained worksheet price against its attached quote tape at the selected cutoff. The register matches the symbol, venue, quote currency and horizon-end instant. Source URLs stay offline.</p>
         <button type="button" id="run-sources">Run source audit</button>
@@ -253,7 +298,7 @@
           <button type="button" id="export-sources">Download source audit</button>
         </div>
       </section>
-      <section aria-labelledby="backup-heading" data-current><h2 id="backup-heading">Backup and recovery</h2>
+      <section class="panel" aria-labelledby="backup-heading" data-current><h2 id="backup-heading">Backup and recovery</h2>
         <p>A backup includes the packets, retained capture text and decision history. Restore a verified backup into an empty register. Keep exported files on a trusted device.</p>
         <button type="button" id="backup">Export full backup</button>
         <h3>Compare a handoff</h3>
@@ -272,5 +317,6 @@
       </section>
     </div>
   </main>
+  </div>
 </body>
 </html>

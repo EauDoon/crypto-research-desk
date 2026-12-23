@@ -1,0 +1,45 @@
+{
+  "question": "EXAMPLE. What are the odds for DEMO/USD over the four horizons, given the scheduled 2.0 release?",
+  "mode": "ticker_forecast",
+  "cutoff": "2026-09-10T12:00:00Z",
+  "incomplete": false,
+  "workers": [
+    {
+      "agent": "market_regime",
+      "model": "example-model",
+      "effort": "high",
+      "task": "Anchor the reference price and read the regime.",
+      "state": "completed",
+      "startedAt": "2026-09-10T11:15:00Z",
+      "endedAt": "2026-09-10T11:59:00Z"
+    },
+    {
+      "agent": "fundamental_onchain",
+      "model": "example-model",
+      "effort": "high",
+      "task": "Date the release and state the countercase. Added because it could change the bear scenario.",
+      "state": "completed",
+      "startedAt": "2026-09-10T11:15:00Z",
+      "endedAt": "2026-09-10T11:50:00Z"
+    },
+    {
+      "agent": "quant_portfolio",
+      "model": "example-model",
+      "effort": "high",
+      "task": "Compute the four horizons from the frozen inputs.",
+      "state": "completed",
+      "startedAt": "2026-09-10T12:20:00Z",
+      "endedAt": "2026-09-10T12:31:00Z"
+    },
+    {
+      "agent": "risk_officer",
+      "model": "example-model",
+      "effort": "high",
+      "task": "Review without the producers' thesis or confidence.",
+      "state": "completed",
+      "startedAt": "2026-09-10T12:38:00Z",
+      "endedAt": "2026-09-10T12:50:00Z"
+    }
+  ],
+  "unknowns": []
+}

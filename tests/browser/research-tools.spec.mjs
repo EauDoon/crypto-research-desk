@@ -1,4 +1,4 @@
-import { test, expect, checkAccessibility, navigate } from './harness.mjs';
+import { test, expect, checkAccessibility, navigate, reveal } from './harness.mjs';
 import { examplePacket } from '../../web/example.js';
 const NOW = new Date('2026-08-20T10:00:00Z');
 test.beforeEach(async ({ page }) => {
@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await navigate(page);
 });
 async function downloadText(page, selector) {
-  const pending = page.waitForEvent('download'); await page.locator(selector).click();
+  const pending = page.waitForEvent('download'); await (await reveal(page, selector)).click();
   const stream = await (await pending).createReadStream(); const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
   return Buffer.concat(chunks).toString('utf8');

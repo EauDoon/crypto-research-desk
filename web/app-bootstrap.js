@@ -43,9 +43,9 @@ if (!storageReadable) {
 try {
   renderPinnedBaseline();
   render();
-  updateNavigation();
 } finally {
   document.documentElement.classList.toggle('page-margin-identity', supportsPageMarginIdentity());
   $('startup-status').hidden = true;
   document.documentElement.classList.remove('app-unavailable');
+  updateNavigation();
 }

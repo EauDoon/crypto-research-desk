@@ -37,9 +37,9 @@ function project([x, y, z]) {
     : { x: dx * scale, y: dy * scale, scale };
 }
 function position(node) {
-  // Parallel evidence lanes have distinct positions on a full scan. The three
+  // Routes with parallel evidence lanes keep each stage's own position. The
   // linear routes spread only the stages taking part across the available view.
-  if (mode.value === 'full') return node.point;
+  if (activeEdges.filter(edge => edge.from === 'intake').length > 1) return node.point;
   const index = activeNodes.indexOf(node);
   const span = activeNodes.length === 2 ? 375 : 655;
   return [(index / (activeNodes.length - 1) - 0.5) * span,
@@ -99,7 +99,7 @@ function placeLabels(points, frame) {
 }
 function draw() {
   const short = activeNodes.length === 2;
-  const box = compact.matches ? (short ? '-175 -170 350 350' : '-172 -220 344 460')
+  const box = compact.matches ? (short ? '-175 -170 350 350' : '-172 -196 344 412')
     : (short ? '-340 -140 680 280' : '-425 -161 850 327');
   plot.setAttribute('viewBox', box);
   const geometry = document.createDocumentFragment();

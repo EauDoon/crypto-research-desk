@@ -4,6 +4,8 @@ import { timestamp, safeSourceUrl, validatePacket } from './packet-validate.js';
 
 export { timestamp, safeSourceUrl };
 
+const MONTHS = Object.freeze(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+
 export function formatDate(value, timezone = 'UTC') {
   const instant = timestamp(value);
   if (instant === null) return 'UNKNOWN';
@@ -22,7 +24,7 @@ export function formatDate(value, timezone = 'UTC') {
       + String(Math.floor(absoluteOffset / 3600)).padStart(2, '0') + ':'
       + String(Math.floor(absoluteOffset % 3600 / 60)).padStart(2, '0')
       + (absoluteOffset % 60 ? ':' + String(absoluteOffset % 60).padStart(2, '0') : '');
-    return item('day') + '-' + item('month') + '-' + item('year') + ' '
+    return item('day') + ' ' + MONTHS[Number(item('month')) - 1] + ' ' + item('year') + ' '
       + item('hour') + ':' + item('minute') + ':' + item('second') + ' ' + timezone
       + ' (UTC' + offset + '; ' + new Date(instant).toISOString() + ')';
   } catch { return 'UNKNOWN'; }

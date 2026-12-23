@@ -8,6 +8,14 @@ export function element(tag, text, className) {
 }
 export const display = value => value === null || value === undefined || value === '' ? 'UNKNOWN' : String(value);
 export function setText(id, value) { $(id).textContent = display(value); }
+// Shows a formatted timestamp with its offset and UTC instant on a second line.
+// The text content stays one complete string for copying and assistive tools.
+export function dateInto(node, formatted) {
+  const split = formatted.indexOf(' (UTC');
+  if (split === -1) node.textContent = formatted;
+  else node.replaceChildren(formatted.slice(0, split), element('span', formatted.slice(split), 'date-detail'));
+  return node;
+}
 export function announce(message, error = false) {
   const target = $(error ? 'app-error' : 'notice');
   if (error) $('notice').hidden = true;

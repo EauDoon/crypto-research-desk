@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { checkAccessibility } from '../browser/harness.mjs';
+import { checkAccessibility, reveal } from '../browser/harness.mjs';
 import { gotoOnce } from '../browser/navigation.mjs';
 import { examplePacket } from '../../web/example.js';
 import { HASHED_ASSET, SECURITY_HEADERS } from '../../tools/web-config.mjs';
@@ -20,7 +20,7 @@ const expectedHeaders = (contentType, cacheControl = 'public, max-age=0, must-re
 });
 async function downloaded(page, selector) {
   const pending = page.waitForEvent('download');
-  await page.locator(selector).click();
+  await (await reveal(page, selector)).click();
   const download = await pending;
   const stream = await download.createReadStream();
   const chunks = [];

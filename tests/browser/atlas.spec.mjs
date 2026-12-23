@@ -4,7 +4,7 @@ import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
 test('workbench opens the route explorer without discarding the current packet', async ({ page }) => {
   await gotoOnce(page);
   const next = page.waitForEvent('popup');
-  await page.getByRole('link', { name: 'Explore research routes', exact: false }).click();
+  await page.getByRole('link', { name: /^Routes/ }).click();
   const atlas = await next;
   try {
     await expect(atlas.getByRole('heading', { name: 'Research routes', exact: true })).toBeVisible();
@@ -85,10 +85,10 @@ test('rotated phone labels stay within the map and each handoff follows the insp
 
 test.describe('static route reference', () => {
   test.use({ javaScriptEnabled: false });
-  test('all four routes and eight source links are available without scripting', async ({ page }) => {
+  test('all five routes and eight source links are available without scripting', async ({ page }) => {
     await gotoOnce(page, '/atlas.html');
     await expect(page.locator('#explorer')).toBeHidden();
-    await expect(page.locator('#routes dt')).toHaveCount(4);
+    await expect(page.locator('#routes dt')).toHaveCount(5);
     await expect(page.locator('#stages a')).toHaveCount(8);
     await expect(page.getByRole('link', { name: 'Independent risk source' })).toBeVisible();
   });
