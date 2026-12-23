@@ -22,7 +22,8 @@ function onlyKeys(value, path, allowed) {
 const unique = lists => [...new Set(lists.flatMap(list => list ?? []).filter(entry => entry.trim()))];
 
 // One source record for each page, by the same identity the packet check uses. When two lanes opened the same page, both claims
-// and both excerpts stay, each labelled with its own capture time when those times differ.
+// and both excerpts stay, each labelled with its own capture time when those times differ. A
+// publication date one lane left out is taken from the other; two different dates both stay.
 function mergeSources(records) {
   const byUrl = new Map();
   for (const source of records.flatMap(entry => entry.sources ?? [])) {
@@ -32,10 +33,13 @@ function mergeSources(records) {
   return [...byUrl.values()].map((group, index) => {
     const latest = group.reduce((left, right) => (timestamp(right.capturedAt) > timestamp(left.capturedAt) ? right : left));
     const oneCapture = group.every(source => timestamp(source.capturedAt) === timestamp(latest.capturedAt));
-    const join = field => unique([group.map(source => (oneCapture ? '' : '[Captured ' + source.capturedAt + '] ') + source[field])]).join('\n');
+    const dated = group.filter(source => source.publishedAt);
+    const oneDate = dated.every(source => timestamp(source.publishedAt) === timestamp(dated[0].publishedAt));
+    const label = source => [oneCapture ? '' : '[Captured ' + source.capturedAt + '] ', oneDate || !source.publishedAt ? '' : '[Published ' + source.publishedAt + '] '].join('');
+    const join = field => unique([group.map(source => label(source) + source[field])]).join('\n');
     return { id: 'S' + (index + 1), title: latest.title, url: latest.url,
       type: group.every(source => source.type === 'primary') ? 'primary' : 'secondary',
-      publishedAt: latest.publishedAt ?? '', capturedAt: latest.capturedAt, claim: join('claim'), excerpt: join('excerpt') };
+      publishedAt: latest.publishedAt || (dated[0]?.publishedAt ?? ''), capturedAt: latest.capturedAt, claim: join('claim'), excerpt: join('excerpt') };
   });
 }
 
@@ -57,7 +61,7 @@ function packetHorizons(horizons, cutoff) {
 export function assemblePacket(header, records, now = Date.now()) {
   onlyKeys(header, 'root', ['kind', 'preparedBy', 'asset', 'reference', 'review']);
   onlyKeys(header.asset, 'asset', ['symbol', 'name', 'quoteCurrency', 'venue']);
-  onlyKeys(header.reference, 'reference', ['price', 'timezone']);
+  onlyKeys(header.reference, 'reference', ['timezone']);
   if (header.review !== undefined) onlyKeys(header.review, 'review', ['reviewer', 'reviewedAt', 'reviewedEverySource']);
   if (!records.quant_portfolio) throw new InputError('A Quant record is required.');
   const failures = Object.entries(records).map(([lane, entry]) => ({ lane, errors: checkSpecialist(lane, entry).errors })).filter(entry => entry.errors.length);
@@ -75,7 +79,8 @@ export function assemblePacket(header, records, now = Date.now()) {
   packet.kind = header.kind ?? 'research';
   packet.preparedBy = header.preparedBy ?? '';
   packet.asset = { ...packet.asset, ...header.asset, venue: venue ? header.asset.venue : quant.venue ?? '' };
-  packet.reference = { ...packet.reference, ...header.reference, capturedAt: cutoff };
+  // The price comes only from Quant, so the ranges and the implied returns share one base.
+  packet.reference = { ...packet.reference, ...header.reference, price: quant.referencePrice ?? null, capturedAt: cutoff };
   for (const field of NARRATIVE) packet[field] = [chief?.[field], diligence?.[field]].find(value => value?.trim()) ?? '';
   packet.risks = unique([chief?.risks, diligence?.risks]);
   packet.unknowns = unique([...evidence, risk].map(entry => entry?.unknowns));
@@ -118,10 +123,11 @@ const usage = [
   'A field no lane supplied stays blank and is listed as a gap. Sources that open the same page are merged.',
   '',
   'The header holds what no lane records: { "kind": "research", "preparedBy": "", "asset": { "symbol": "",',
-  '"name": "", "quoteCurrency": "USD", "venue": "" }, "reference": { "price": 0, "timezone": "UTC" },',
+  '"name": "", "quoteCurrency": "USD", "venue": "" }, "reference": { "timezone": "UTC" },',
   '"review": { "reviewer": "", "reviewedAt": "", "reviewedEverySource": true } }. Leave review out until',
   'Independent Risk has finished, and set reviewedEverySource only when the reviewer opened every source.',
   '',
+  'The reference price and the cutoff come from the Quant record.',
   'The packet goes to standard output and the open gaps to standard error.',
   'Exit codes: 0 packet written, 1 a record or the packet failed its checks, 2 unusable input.',
 ].join('\n') + '\n';

@@ -35,9 +35,8 @@ test('the export menu opens and closes by keyboard, and a choice closes it', asy
   await page.keyboard.press('Enter');
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('button')).toHaveCount(6);
-  await checkAccessibility(page);
-  await page.keyboard.press('Tab');
   await expect(page.locator('#export-json')).toBeFocused();
+  await checkAccessibility(page);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();

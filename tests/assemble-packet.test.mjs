@@ -39,6 +39,25 @@ test('one page cited with two spellings of its URL is one source', () => {
   assert.equal(packet.sources.filter(source => source.url.includes('/funding')).length, 1);
 });
 
+test('a publication date survives a merge, and two different dates both stay visible', () => {
+  const shared = records.quant_portfolio.sources.find(source => records.market_regime.sources.some(other => other.url === source.url));
+  const merged = change => build(input => change(input.records.market_regime.sources.find(source => source.url === shared.url)));
+  const filled = merged(source => { delete source.publishedAt; });
+  assert.equal(filled.packet.sources.find(source => source.url === shared.url).publishedAt, shared.publishedAt);
+  assert.equal(filled.report.chartEligible, true, JSON.stringify(filled.report.gaps));
+  const differ = merged(source => { source.publishedAt = '2026-09-10T11:00:00Z'; });
+  const { claim } = differ.packet.sources.find(source => source.url === shared.url);
+  for (const date of ['2026-09-10T11:00:00Z', shared.publishedAt]) assert.ok(claim.includes('[Published ' + date + ']'), claim);
+});
+
+test('the reference price is the one Quant computed from', () => {
+  assert.equal(build().packet.reference.price, records.quant_portfolio.referencePrice);
+  assert.throws(() => build(input => { input.header.reference.price = 250; }), /unsupported field/);
+  const { packet, report } = build(input => { delete input.records.quant_portfolio.referencePrice; });
+  assert.equal(packet.reference.price, null);
+  assert.equal(report.chartEligible, false);
+});
+
 test('the header can neither erase nor replace the venue Quant priced', () => {
   const { venue } = records.quant_portfolio;
   for (const value of ['', '  ', undefined, venue]) assert.equal(build(input => { input.header.asset.venue = value; }).packet.asset.venue, venue);

@@ -8,7 +8,6 @@
     "venue": "Fictional reference venue"
   },
   "reference": {
-    "price": 100,
     "timezone": "UTC"
   },
   "review": {
