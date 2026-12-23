@@ -20,7 +20,7 @@ Do not inherit producer confidence or persuasive framing.
 
 ## Record
 
-`notes` states what you were given, what you recomputed, what you reopened, and what you could not check. The verdict comes from the assertions alone.
+`cutoff` is the shared cutoff of the packet you reviewed. It ties the review to one run. `notes` states what you were given, what you recomputed, what you reopened, and what you could not check. The verdict comes from the assertions alone.
 
 ## Example
 

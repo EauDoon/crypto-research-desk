@@ -38,7 +38,7 @@ h1 { font-size: 28px; letter-spacing: -.6px; }
 h2 { font-size: 19px; letter-spacing: -.25px; }
 h3 { font-size: 15px; }
 h4 { font-size: 14px; }
-p, blockquote, dd, li { overflow-wrap: anywhere; }
+h1, h2, h3, h4, p, blockquote, dt, dd, li, label { overflow-wrap: anywhere; }
 td { overflow-wrap: break-word; }
 a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }

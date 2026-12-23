@@ -61,14 +61,16 @@ async function refreshStored() {
 
 // All asynchronous hashing and validation finish before starting the transaction.
 // IndexedDB serializes competing writes; the revision read and put are atomic.
-function persist(next, expectedHead = ledger.head) {
+// The sample alone overwrites, whichever tab wrote last.
+function persist(next, expectedHead = ledger.head, overwrite = false) {
   return new Promise((resolve, reject) => {
     let stale = false;
     const transaction = db.transaction('journal', 'readwrite');
     const store = transaction.objectStore('journal');
     const current = store.get('current');
     current.onsuccess = () => {
-      if ((current.result?.revision ?? 0) !== revision || (current.result?.ledger?.head ?? null) !== expectedHead) {
+      if (overwrite) revision = current.result?.revision ?? 0;
+      if (!overwrite && ((current.result?.revision ?? 0) !== revision || (current.result?.ledger?.head ?? null) !== expectedHead)) {
         stale = true;
         transaction.abort();
       } else {
@@ -1180,10 +1182,8 @@ void action(async () => {
   }
   if (sample) {
     // The stored sample is replaced unread, so an old or damaged copy can never block the page.
-    const saved = await load();
-    revision = saved?.revision ?? 0;
     $('sample-banner').hidden = false;
-    await persist(await sampleLedger(), saved?.ledger?.head ?? null);
+    await persist(await sampleLedger(), null, true);
   } else await refreshStored();
   await render();
   $('workspace').hidden = false;

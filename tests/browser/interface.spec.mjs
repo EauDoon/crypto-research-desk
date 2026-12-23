@@ -1,4 +1,5 @@
 import { test, expect, gotoOnce, navigate, checkAccessibility, reveal } from './harness.mjs';
+import { examplePacket } from '../../web/example.js';
 
 const PAGES = [['workbench', '/'], ['register', '/registry.html'], ['sample register', '/registry.html?sample'],
   ['route explorer', '/atlas.html'], ['missing page', '/404.html']];
@@ -142,6 +143,41 @@ test('a damaged stored sample is rebuilt', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('status')).toHaveText('Sample register ready.');
   await expect(page.locator('#queue tbody tr')).toHaveCount(12);
+});
+
+test('several sample tabs can open together', async ({ context }) => {
+  const pages = await Promise.all([1, 2, 3].map(() => context.newPage()));
+  await Promise.all(pages.map(tab => gotoOnce(tab, '/registry.html?sample')));
+  for (const tab of pages) await expect(tab.getByRole('status')).toHaveText('Sample register ready.');
+});
+
+test('long unbroken names and record IDs never widen a page', async ({ page }) => {
+  const fits = async name => {
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), name + ' at ' + width).toBeLessThanOrEqual(width);
+    }
+  };
+  await navigate(page);
+  const packet = examplePacket(), long = 'x'.repeat(150);
+  packet.asset.name = packet.asset.venue = packet.preparedBy = long.slice(0, 80);
+  packet.thesis = long;
+  for (const source of packet.sources) source.title = source.claim = source.excerpt = long;
+  packet.risks = [long];
+  packet.unknowns = [long];
+  await page.locator('#packet-file').setInputFiles({ name: 'packet.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(packet)) });
+  await expect(page.locator('#asset-name')).toHaveText(long.slice(0, 80));
+  await page.locator('details').evaluateAll(nodes => { for (const node of nodes) node.open = true; });
+  await fits('workbench');
+  await gotoOnce(page, '/registry.html?sample');
+  await expect(page.getByRole('status')).toHaveText('Sample register ready.');
+  for (const name of ['Inspect study scorecard', 'Inspect trial scorecard', 'Run source audit', 'Run coverage audit']) await page.getByRole('button', { name }).click();
+  await page.locator('details').evaluateAll(nodes => { for (const node of nodes) node.open = true; });
+  await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.querySelector('#workspace'), NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) walker.currentNode.data = walker.currentNode.data.replace(/sample-[a-z]+/g, 'x'.repeat(64));
+  });
+  await fits('register');
 });
 
 test('the asset diligence route keeps its two evidence lanes apart', async ({ page }) => {

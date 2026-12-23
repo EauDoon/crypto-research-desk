@@ -12,7 +12,7 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 - Install the desk as a plugin: `.claude-plugin/` holds the manifest and marketplace entry for all 45 LLM skills.
 - `npm run horizon:math` gives a neutral baseline for the four horizons from a price and a volatility.
-- `npm run assemble:packet` joins checked lane records into one packet. It refuses a failed lane, a second cutoff or a review that does not match.
+- `npm run assemble:packet` joins checked lane records into one packet. It refuses a failed lane, a second cutoff, or a review of another cutoff.
 - `examples/desk-run/` is a complete invented run, from lane records to an importable packet.
 - `docs/SOURCES.md` lists public sources for each lane, with what each one can and cannot show.
 - A sample register at `/registry.html?sample` shows scored, disputed and unobserved forecasts, a study, a trial and a follow-up. It keeps its own database, away from your register.
