@@ -21,7 +21,7 @@ One brief to the operator, with uncertainty visible.
 
 ## Record
 
-Fill the Chief record: `summary`, `thesis`, `disconfirmingEvidence`, `invalidation`, `liquidity`, `risks`, `unknowns`, `states`, `sources`. For a named ticker, `npm run assemble:packet` joins the checked records into one packet that the browser workbench charts and prints.
+Fill the Chief record: `summary`, `thesis`, `disconfirmingEvidence`, `invalidation`, `liquidity`, `risks`, `unknowns`, `states`, `sources`. For a named ticker, `npm run assemble:packet` in a clone of this repository joins the checked records into one packet that the browser workbench charts and prints. Without a clone, choose New packet in the workbench and enter the figures.
 
 ## Example
 

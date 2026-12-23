@@ -11,6 +11,18 @@ const marketplace = JSON.parse(text('.claude-plugin/marketplace.json'));
 const frontMatter = source => Object.fromEntries(source.split('---\n')[1].trim().split('\n')
   .map(line => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()]));
 
+test('front matter is plain YAML that a strict parser accepts', () => {
+  const files = [...plugin.agents.map(path => path.slice(2)), ...readdirSync(new URL('../.agents/skills/', import.meta.url)).map(id => '.agents/skills/' + id + '/SKILL.md')];
+  for (const name of files) {
+    for (const line of text(name).split('---\n')[1].trim().split('\n')) {
+      const value = /^[a-z_-]+: (\S.*)$/.exec(line)?.[1];
+      assert.ok(value, name + ': ' + line);
+      // An unquoted value may not hold ': ' or ' #', end with a colon, or open with an indicator.
+      if (!/^"(?:[^"\\]|\\.)*"$|^'(?:[^']|'')*'$/.test(value)) assert.doesNotMatch(value, /: | #|:$|^[-?:,[\]{}#&*!|>'"%@`]/, name);
+    }
+  }
+});
+
 test('the marketplace serves this repository under the documented name', () => {
   assert.deepEqual(marketplace.plugins.map(entry => [entry.name, entry.source]), [[plugin.name, './']]);
   const install = '/plugin install ' + plugin.name + ' --marketplace EauDoon/crypto-research-desk';

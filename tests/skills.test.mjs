@@ -41,6 +41,11 @@ test('every worked JSON example in a skill passes the checker of its lane', () =
   assert.ok(examples >= 35, 'the check still sees the examples');
 });
 
+test('a skill that names an npm command says that it needs a clone', () => {
+  // A plugin user works in another project, where these scripts do not exist.
+  for (const skill of skills) if (skill.body.includes('npm run')) assert.match(skill.body, /clone of this repository/, skill.id);
+});
+
 test('every command a skill or source guide names exists', () => {
   const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
   const texts = [...skills.map(skill => [skill.id, skill.body]), ...['docs/SOURCES.md', 'docs/EVAL.md', 'STAND-UP.md', 'README.md', 'examples/desk-run/README.md']

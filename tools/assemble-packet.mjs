@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { HORIZONS, MAX_JSON_INPUT_BYTES, SCENARIOS } from '../web/packet-constants.js';
 import { blankPacket, endAt } from '../web/packet-format.js';
 import { record } from '../web/packet-parse.js';
-import { safeSourceUrl, timestamp, validatePacket } from '../web/packet-validate.js';
+import { sourceUrlIdentity, timestamp, validatePacket } from '../web/packet-validate.js';
 import { checkSpecialist } from './check-specialist.mjs';
 import { InputError, readJsonFile, versionLine } from './runtime.mjs';
 
@@ -21,12 +21,12 @@ function onlyKeys(value, path, allowed) {
 
 const unique = lists => [...new Set(lists.flatMap(list => list ?? []).filter(entry => entry.trim()))];
 
-// One source record for each canonical URL. When two lanes opened the same page, both claims
+// One source record for each page, by the same identity the packet check uses. When two lanes opened the same page, both claims
 // and both excerpts stay, each labelled with its own capture time when those times differ.
 function mergeSources(records) {
   const byUrl = new Map();
   for (const source of records.flatMap(entry => entry.sources ?? [])) {
-    const key = safeSourceUrl(source.url).replace(/#.*$/, '');
+    const key = sourceUrlIdentity(source.url);
     byUrl.set(key, [...(byUrl.get(key) ?? []), source]);
   }
   return [...byUrl.values()].map((group, index) => {
@@ -68,10 +68,13 @@ export function assemblePacket(header, records, now = Date.now()) {
     if (entry.cutoff !== undefined && timestamp(entry.cutoff) !== timestamp(cutoff)) failures.push({ lane, errors: [{ path: '/cutoff', rule: 'one-shared-cutoff' }] });
   }
   if (failures.length) return { packet: null, failures };
+  // A blank header field never erases what Quant recorded, and a different venue is a different market.
+  const venue = String(header.asset.venue ?? '').trim();
+  if (venue && quant.venue && venue !== quant.venue.trim()) throw new InputError('The header venue differs from the venue in the Quant record.');
   const packet = blankPacket(), evidence = [regime, diligence, quant, chief].filter(Boolean);
   packet.kind = header.kind ?? 'research';
   packet.preparedBy = header.preparedBy ?? '';
-  packet.asset = { ...packet.asset, ...(quant.venue ? { venue: quant.venue } : {}), ...header.asset };
+  packet.asset = { ...packet.asset, ...header.asset, venue: venue ? header.asset.venue : quant.venue ?? '' };
   packet.reference = { ...packet.reference, ...header.reference, capturedAt: cutoff };
   for (const field of NARRATIVE) packet[field] = [chief?.[field], diligence?.[field]].find(value => value?.trim()) ?? '';
   packet.risks = unique([chief?.risks, diligence?.risks]);
@@ -112,7 +115,7 @@ const usage = [
   '',
   'Joins the specialist records of one named-ticker run into one packet for the browser workbench,',
   'offline. Every record is first checked with check:specialist, and all records must share one cutoff.',
-  'A field no lane supplied stays blank and is listed as a gap. Sources with the same URL are merged.',
+  'A field no lane supplied stays blank and is listed as a gap. Sources that open the same page are merged.',
   '',
   'The header holds what no lane records: { "kind": "research", "preparedBy": "", "asset": { "symbol": "",',
   '"name": "", "quoteCurrency": "USD", "venue": "" }, "reference": { "price": 0, "timezone": "UTC" },',

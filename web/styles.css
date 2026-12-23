@@ -33,9 +33,10 @@ dd { font-size: 14px; font-weight: 550; }
 .export-menu button:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -2px; }
 .export-menu p { font-size: 13px; line-height: 1.4; color: var(--muted); }
 /* Without anchor positioning the browser centers the menu. */
-@supports (top: anchor(bottom)) {
+@supports (position-area: bottom) {
   #open-exports { anchor-name: --exports; }
-  .export-menu { position-anchor: --exports; inset: anchor(bottom) anchor(right) auto auto; margin: 6px 0; max-height: calc(100dvh - 24px); overflow-y: auto; position-try-fallbacks: flip-block; }
+  /* It scrolls inside the space below the button, and moves above it when under 260px is left. */
+  .export-menu { position-anchor: --exports; position-area: bottom span-left; inset: auto; margin: 6px 0; min-height: 260px; max-height: calc(100% - 12px); overflow-y: auto; position-try-fallbacks: flip-block; }
 }
 
 /* Overview */
@@ -208,7 +209,7 @@ fieldset > p { margin-bottom: 16px; }
 }
 @media (max-width: 560px) {
   .secondary-column, .method-list, .guide-steps, .form-grid { grid-template-columns: 1fr; }
-  .export-menu { left: 12px; right: auto; }
+  .export-menu { position-area: bottom span-all; justify-self: start; margin-inline: 12px; }
   .context-facts { grid-template-columns: 1fr 1fr; gap: 14px 20px; }
   .context-facts > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   .provenance-banner { align-items: flex-start; flex-direction: column; gap: 2px; }

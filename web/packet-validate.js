@@ -28,7 +28,7 @@ function canonicalQuery(query) {
   return '?' + parts.join('&');
 }
 
-function sourceUrlIdentity(value) {
+export function sourceUrlIdentity(value) {
   const safe = safeSourceUrl(value);
   if (safe === null) return null;
   const url = new URL(safe);

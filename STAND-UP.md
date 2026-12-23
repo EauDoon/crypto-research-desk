@@ -52,7 +52,7 @@ Same team. Different paste boxes. If a host auto-loads `CLAUDE.md` or another sp
 /plugin install crypto-research-desk --marketplace EauDoon/crypto-research-desk
 ```
 
-On an older version, run `/plugin marketplace add EauDoon/crypto-research-desk` first, then `/plugin install crypto-research-desk@eaudoon-crypto-research-desk`. The specialists can read files and search the web. They have no shell, no write access and no way to start another agent. Ask for a forecast, a market scan or a risk review in plain words, and the Chief picks the lanes.
+On an older version, run `/plugin marketplace add EauDoon/crypto-research-desk` first, then `/plugin install crypto-research-desk@eaudoon-crypto-research-desk`. The specialists can read files and search the web. They have no shell, no write access and no way to start another agent. The plugin holds instructions only. The `npm run` checks need a clone of this repository, and each skill that names one also gives the manual route. Ask for a forecast, a market scan or a risk review in plain words, and the Chief picks the lanes.
 
 **Claude Code, from a clone.** This repo already has [AGENTS.md](AGENTS.md). `@STAND-UP.md` in the session. Spawn each specialist from [`.agents/workers/<id>.md`](.agents/workers/) as a read-only Task agent. They must not spawn descendants. Attach `.agents/skills/<id>/SKILL.md` to the matching lane. First message: you are Chief of Crypto; run the smallest useful set on this request.
 

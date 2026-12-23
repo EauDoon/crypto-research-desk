@@ -297,7 +297,7 @@ Hash, captured-at, and canonical URL for every current print.
 6. If the response cannot be frozen, mark the series unknown and do not govern with it.
 
 Record:
-One `sources` entry for each capture with `capturedAt` at or before the cutoff and an `excerpt` that shows the figure. The hash goes in a separate `freeze` receipt built by `npm run freeze:receipt`.
+One `sources` entry for each capture with `capturedAt` at or before the cutoff and an `excerpt` that shows the figure. The hash goes in a separate `freeze` receipt, which `npm run freeze:receipt` builds in a clone of this repository.
 
 Example:
 ```json

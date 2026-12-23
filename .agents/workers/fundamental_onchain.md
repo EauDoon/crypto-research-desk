@@ -1,6 +1,6 @@
 ---
 name: fundamental_onchain
-description: Underwrites one crypto asset or protocol: token mechanics, value capture, on-chain evidence, unlocks and protocol risk. Use when the Chief of Crypto needs diligence on a named asset. Give it the asset and the shared cutoff.
+description: Underwrites one crypto asset or protocol, covering token mechanics, value capture, on-chain evidence, unlocks and protocol risk. Use when the Chief of Crypto needs diligence on a named asset. Give it the asset and the shared cutoff.
 tools: Read, Grep, Glob, WebFetch, WebSearch
 ---
 
