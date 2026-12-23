@@ -6,16 +6,44 @@
   <meta name="description" content="Trace the evidence, quant, synthesis and independent review handoffs inside Crypto Research Desk.">
   <title>Research routes | Crypto Research Desk</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#10282e">
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/atlas.css">
   <script src="/app-atlas.js" type="module"></script>
 </head>
 <body>
-  <a class="skip" href="#routes">Skip to route reference</a>
-  <header><a class="brand" href="/">c<span>.</span> <b>Crypto Research Desk</b></a><a href="/">Open workbench</a></header>
+  <a class="skip-link" href="#routes">Skip to route reference</a>
+  <div class="desk">
+  <aside class="sidebar" aria-label="Desk navigation">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">c<span>.</span></span>
+      <span>Crypto <span class="brand-subtitle">Research Desk</span></span><span class="visually-hidden"> home</span>
+    </a>
+    <div class="section-nav">
+      <p class="nav-label">On this page</p>
+      <nav aria-label="Page sections">
+        <a href="#explorer">Route map</a>
+        <a href="#routes">Route reference</a>
+        <a href="#stages">Stage directory</a>
+      </nav>
+    </div>
+    <div class="desk-nav">
+      <p class="nav-label">Desk tools</p>
+      <nav aria-label="Desk tools">
+        <a href="/">Workspace</a>
+        <a href="/registry.html">Register</a>
+        <a href="/atlas.html" aria-current="page">Routes</a>
+      </nav>
+    </div>
+    <div class="sidebar-bottom">
+      <p>Runs in your browser. No live feed, no account connections, no execution.</p>
+      <a class="repository-link" href="https://github.com/EauDoon/crypto-research-desk">Project on GitHub</a>
+    </div>
+  </aside>
   <main>
     <div class="page-heading">
       <h1>Research routes</h1>
-      <p class="lead">Trace the evidence, calculations and independent review behind a research brief.</p>
+      <p class="lead">See who works on a question and what each stage hands over.</p>
     </div>
     <section id="explorer" hidden aria-label="Interactive route explorer">
       <div class="map-panel">
@@ -51,13 +79,14 @@
       </section>
       <div class="actions"><a href="#routes">Read route reference ↓</a><button id="download" type="button">Download route JSON</button></div>
     </section>
-    <section id="routes"><h2>Route reference</h2><dl class="routes">
+    <section id="routes" class="panel"><h2>Route reference</h2><dl class="routes">
       <dt data-mode="full" data-edges="intake-regime intake-fundamentals intake-scout regime-quant fundamentals-quant scout-quant quant-draft draft-risk risk-brief">Full market scan</dt><dd>Intake → three independent evidence lanes → Quant → Chief’s draft → Risk → reviewed brief.</dd>
       <dt data-mode="ticker" data-edges="intake-regime regime-quant quant-draft draft-risk risk-brief">Named-ticker forecast</dt><dd>Intake → Market regime → Quant → Chief’s draft → Risk → reviewed brief.</dd>
+      <dt data-mode="diligence" data-edges="intake-regime intake-fundamentals regime-quant fundamentals-quant quant-draft draft-risk risk-brief">Asset diligence</dt><dd>Intake → Fundamentals and Market regime, each on its own → Quant → Chief’s draft → Risk → reviewed brief.</dd>
       <dt data-mode="hunt" data-edges="intake-scout scout-draft draft-risk risk-brief">Opportunity hunt</dt><dd>Intake → Opportunity scout → Chief’s draft → Risk → reviewed brief.</dd>
       <dt data-mode="review" data-edges="intake-risk">Risk review</dt><dd>Intake → Independent risk. Supply the open packet with producer rationale removed.</dd>
     </dl></section>
-    <section id="stages"><h2>Stage directory</h2><ul class="directory">
+    <section id="stages" class="panel"><h2>Stage directory</h2><ul class="directory">
       <li id="intake" data-point="-335 0 -15"><small>Intake</small><h3>Research question</h3><p>Lock the question, data cutoff, universe and mandate gaps before choosing a research route.</p><a href="https://github.com/EauDoon/crypto-research-desk/blob/main/AGENTS.md">Research question source</a></li>
       <li id="regime" data-point="-182 -107 -42"><small>Evidence</small><h3>Market regime</h3><p>Assess liquidity, macro conditions and breadth. Hand over a dated regime packet.</p><a href="https://github.com/EauDoon/crypto-research-desk/blob/main/schemas/market_regime.schema.json">Market regime source</a></li>
       <li id="fundamentals" data-point="-182 0 55"><small>Evidence</small><h3>Fundamentals</h3><p>Check token mechanics, on-chain evidence and protocol risks. Record unresolved claims.</p><a href="https://github.com/EauDoon/crypto-research-desk/blob/main/schemas/fundamental_onchain.schema.json">Fundamentals source</a></li>
@@ -68,5 +97,6 @@
       <li id="brief" data-point="328 22 -17"><small>Delivery</small><h3>Reviewed brief</h3><p>The Chief resolves conflicts, records accepted research states and delivers the research brief to the Capital Principal.</p><a href="https://github.com/EauDoon/crypto-research-desk/blob/main/examples/worked-runs.md">Reviewed brief source</a></li>
     </ul></section>
   </main>
+  </div>
 </body>
 </html>

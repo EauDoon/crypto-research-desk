@@ -1,0 +1,128 @@
+import { test, expect, gotoOnce, navigate, checkAccessibility, reveal } from './harness.mjs';
+
+const PAGES = [['workbench', '/'], ['register', '/registry.html'], ['sample register', '/registry.html?sample'],
+  ['route explorer', '/atlas.html'], ['missing page', '/404.html']];
+const ready = page => expect(page.getByRole('status').first()).toHaveText(/register ready\./);
+
+for (const [name, path] of PAGES) {
+  test('the ' + name + ' passes the accessibility bar in the dark theme with every disclosure open', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await gotoOnce(page, path);
+    if (path.startsWith('/registry')) await ready(page);
+    const background = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    expect(background).toBe('rgb(12, 21, 24)');
+    await page.locator('details').evaluateAll(nodes => { for (const node of nodes) node.open = true; });
+    await checkAccessibility(page);
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow at ' + width).toBe(true);
+    }
+  });
+}
+
+test('a packet printed from the dark theme uses the light palette', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', media: 'print' });
+  await navigate(page);
+  expect(await page.locator('.chart-panel').evaluate(node => [getComputedStyle(node).backgroundColor, getComputedStyle(node).color]))
+    .toEqual(['rgb(255, 255, 255)', 'rgb(16, 39, 44)']);
+});
+
+test('the export menu opens and closes by keyboard, and a choice closes it', async ({ page }) => {
+  await navigate(page);
+  const menu = page.locator('#export-menu'), toggle = page.locator('#open-exports');
+  await expect(menu).toBeHidden();
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('button')).toHaveCount(6);
+  await checkAccessibility(page);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#export-json')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    const pending = page.waitForEvent('download');
+    const button = await reveal(page, '#export-csv');
+    const box = await menu.boundingBox(), anchor = await toggle.boundingBox();
+    // The menu touches its button, below or above it.
+    expect(Math.min(Math.abs(box.y - anchor.y - anchor.height), Math.abs(anchor.y - box.y - box.height))).toBeLessThan(12);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await button.click();
+    expect((await pending).suggestedFilename()).toMatch(/\.csv$/);
+    await expect(menu).toBeHidden();
+  }
+});
+
+test('the section navigation follows the reader', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await navigate(page);
+  const current = page.locator('.section-nav [aria-current]');
+  await expect(current).toHaveText('Overview');
+  await page.locator('.section-nav').getByRole('link', { name: 'Evidence' }).click();
+  await expect(current).toHaveText('Evidence');
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(current).toHaveText('Field guide');
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(current).toHaveText('Overview');
+});
+
+test('gridlines are round, distinct and inside the chart for wide, narrow and tiny prices', async ({ page }) => {
+  await navigate(page);
+  const ticks = () => page.locator('.range-chart text[x="65"]').allTextContents().then(values => values.slice(0, -1));
+  expect(await ticks()).toEqual(['60', '80', '100', '120', '140']);
+  for (const scale of [632.14, 1e-7]) {
+    await page.evaluate(() => { window.confirm = () => true; });
+    await page.locator('#load-demo').click();
+    await page.locator('#edit-json').click();
+    const packet = JSON.parse(await page.locator('#packet-json').inputValue());
+    const near = value => value === null || value === 0 ? value : Number(((100 + (value - 100) / 200) * scale).toPrecision(9));
+    packet.reference.price = near(100);
+    for (const horizon of packet.horizons) for (const scenario of horizon.scenarios) {
+      scenario.lower = near(scenario.lower); scenario.upper = near(scenario.upper);
+    }
+    // A review is entered apart from research edits, so apply the research first.
+    await page.locator('#close-editor').click();
+    await page.locator('#packet-file').setInputFiles({ name: 'packet.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(packet)) });
+    await expect(page.locator('#notice')).toContainText('Packet imported locally');
+    const labels = await ticks();
+    expect(labels.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(labels).size, labels.join(' ')).toBe(labels.length);
+  }
+});
+
+test('an empty register explains the first steps, and the sample never writes into it', async ({ page }) => {
+  await gotoOnce(page, '/registry.html');
+  await ready(page);
+  await expect(page.locator('#first-run')).toBeVisible();
+  await expect(page.locator('#sample-banner')).toBeHidden();
+  await expect(page.locator('.section-nav').getByRole('link', { name: 'Record' })).toBeHidden();
+  await page.getByRole('link', { name: 'open the sample register' }).click();
+  await expect(page.getByRole('status')).toHaveText('Sample register ready.');
+  await expect(page.locator('#sample-banner')).toBeVisible();
+  await expect(page.locator('#first-run')).toBeHidden();
+  await expect(page.locator('#queue tbody tr')).toHaveCount(12);
+  await expect(page.locator('#queue .state-scored')).toHaveCount(3);
+  await expect(page.locator('#queue .state-disputed')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Inspect study scorecard' }).click();
+  await expect(page.locator('#study-progress')).toContainText('Scored 2 of 3');
+  await page.getByRole('button', { name: 'Inspect trial scorecard' }).click();
+  await expect(page.locator('#trial-progress')).toContainText('1');
+  await page.getByRole('button', { name: 'Run source audit' }).click();
+  await expect(page.locator('#source-rows tbody tr')).toHaveCount(5);
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Sample register ready.');
+  await expect(page.locator('#queue tbody tr')).toHaveCount(12);
+  await page.getByRole('link', { name: 'Open your register' }).click();
+  await expect(page.getByRole('status')).toHaveText('Local register ready.');
+  await expect(page.locator('#queue')).toContainText('No forecasts are registered');
+});
+
+test('the asset diligence route keeps its two evidence lanes apart', async ({ page }) => {
+  await gotoOnce(page, '/atlas.html#route=diligence&stage=quant');
+  await expect(page.locator('#route-count')).toHaveText('7 stages · 7 handoffs');
+  await expect(page.locator('#handoffs')).toContainText('Market regime');
+  await expect(page.locator('#handoffs')).toContainText('Fundamentals');
+});

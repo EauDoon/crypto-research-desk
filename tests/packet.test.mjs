@@ -166,7 +166,7 @@ test('calendar dates and explicit offsets are checked without normalization', ()
   }
   assert.equal(timestamp('2024-02-29T08:00:00+08:00'), Date.parse('2024-02-29T00:00:00Z'));
   assert.equal(formatDate('2026-08-20T09:00:00Z', 'Asia/Singapore'),
-    '20-08-2026 17:00:00 Asia/Singapore (UTC+08:00; 2026-08-20T09:00:00.000Z)');
+    '20 Aug 2026 17:00:00 Asia/Singapore (UTC+08:00; 2026-08-20T09:00:00.000Z)');
   assert.equal(formatDate('invalid'), 'UNKNOWN');
   assert.equal(formatDate('2026-08-20T09:00:00Z', 'Not/AZone'), 'UNKNOWN');
   assert.equal(endAt('invalid', 12), '');
@@ -174,9 +174,9 @@ test('calendar dates and explicit offsets are checked without normalization', ()
 
 test('formatted timestamps distinguish repeated wall-clock times across a DST fold', () => {
   assert.equal(formatDate('2026-10-25T00:30:00Z', 'Europe/London'),
-    '25-10-2026 01:30:00 Europe/London (UTC+01:00; 2026-10-25T00:30:00.000Z)');
+    '25 Oct 2026 01:30:00 Europe/London (UTC+01:00; 2026-10-25T00:30:00.000Z)');
   assert.equal(formatDate('2026-10-25T01:30:00Z', 'Europe/London'),
-    '25-10-2026 01:30:00 Europe/London (UTC+00:00; 2026-10-25T01:30:00.000Z)');
+    '25 Oct 2026 01:30:00 Europe/London (UTC+00:00; 2026-10-25T01:30:00.000Z)');
 });
 
 test('source links exclude active schemes, credentials, private literals, and custom ports', () => {

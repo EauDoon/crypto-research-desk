@@ -1,4 +1,5 @@
 import { $, element } from './app-utils.js';
+import { sampleLedger } from './forecast-sample.js';
 import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js';
 import { emptyLedger, appendEvent, reopenReviewedClosure, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
 import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
@@ -11,13 +12,26 @@ let trialCard = null, studyCard = null, sources = null, coverage = null, handoff
 let resolutionStale = false;
 let closures = null, inspectedClosure = null;
 let db, ledger, revision = 0, cutoff = '', selected = '', view, busy = false;
+// The sample view has its own database and channel, so it cannot reach the operator's register.
+const sample = new URLSearchParams(location.search).has('sample');
+const STORAGE = 'crypto-research-forecast-register' + (sample ? '-sample' : '');
 const field = (form, name) => $(form).elements.namedItem(name);
 const label = value => String(value).replaceAll('_', ' ');
+// Tables show an instant in words and keep the exact ISO value on the element.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function instant(value) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})(?::00(?:\.000)?|(:\d{2}(?:\.\d+)?))Z$/.exec(value);
+  if (!parts) return null;
+  const time = element('time', parts[3] + ' ' + MONTHS[Number(parts[2]) - 1] + ' ' + parts[1] + ' ' + parts[4] + (parts[5] ?? '') + ' UTC');
+  time.dateTime = time.title = value;
+  return time;
+}
+const stateTag = state => element('span', label(state), 'state state-' + state);
 const valueOrDash = value => value ?? '—';
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('crypto-research-forecast-register', 1);
+    const request = indexedDB.open(STORAGE, 1);
     request.onupgradeneeded = () => request.result.createObjectStore('journal');
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
@@ -116,7 +130,7 @@ function table(id, title, headings, rows, empty) {
     for (const cell of row) {
       const td = tr.insertCell();
       if (cell instanceof Node) td.append(cell);
-      else td.textContent = String(valueOrDash(cell));
+      else td.append(instant(cell) ?? String(valueOrDash(cell)));
     }
   }
   container.append(grid);
@@ -269,9 +283,9 @@ function renderRecord() {
   if (!record) return;
   $('forecast').value = record.id;
   listResolutionHorizons(record);
-  $('identity').textContent = [record.symbol, record.kind, record.venue, record.quoteCurrency, 'Registered ' + record.registeredAt].join(' · ');
+  $('identity').replaceChildren([record.symbol, record.kind, record.venue, record.quoteCurrency, 'Registered '].join(' · '), instant(record.registeredAt) ?? record.registeredAt);
   table('horizons', 'Forecast outcomes', ['Horizon', 'End', 'State', 'Result', 'Brier', 'Observations'],
-    record.horizons.map(h => [h.horizon, h.endAt, label(h.state), h.outcome, h.brier, h.observations.length]), '');
+    record.horizons.map(h => [h.horizon, h.endAt, stateTag(h.state), h.outcome, h.brier, h.observations.length]), '');
   const captures = record.horizons.flatMap(h => h.observations.map(obs => {
     const event = record.history.find(e => e.type === 'observe' && e.observationId === obs.id && e.horizon === h.horizon);
     const save = element('button', 'Download ' + obs.id.slice(0,12));
@@ -716,7 +730,8 @@ async function render() {
   clearStudyCard();
   clearTrialCard();
   view = await report(ledger, cutoff || new Date().toISOString());
-  $('summary').textContent = view.forecasts.length + ' forecast' + (view.forecasts.length === 1 ? '' : 's') + ' as of ' + view.asOf + '.';
+  $('summary').replaceChildren(view.forecasts.length + ' forecast' + (view.forecasts.length === 1 ? '' : 's') + ' as of ', instant(view.asOf) ?? view.asOf, '.');
+  $('first-run').hidden = sample || ledger.events.length > 0;
   document.querySelectorAll('[data-current]').forEach(el => { el.hidden = Boolean(cutoff); });
   const queue = view.forecasts.flatMap(f => f.horizons.map(h => ({ id: f.id, ...h })));
   queue.sort((a, b) => Date.parse(a.endAt) - Date.parse(b.endAt) || a.id.localeCompare(b.id));
@@ -724,7 +739,7 @@ async function render() {
     const link = element('a', h.id);
     link.href = '#record-heading';
     link.addEventListener('click', () => { selected = h.id; renderRecord(); });
-    return [link, h.horizon, h.endAt, label(h.state)];
+    return [link, h.horizon, h.endAt, stateTag(h.state)];
   }), 'No forecasts are registered at this cutoff.');
   const choices = view.forecasts.map(f => [f.id, f.id + ' · ' + f.symbol]);
   selectOptions($('forecast'), choices);
@@ -910,7 +925,7 @@ submit('load-trial', async () => {
   if (!exact(plan,['id','question','horizon','pairs']) || typeof plan.id !== 'string' || typeof plan.question !== 'string' ||
       !HORIZONS.some(h => h.id === plan.horizon) || !Array.isArray(plan.pairs) || !plan.pairs.length || plan.pairs.length > 64 ||
       !plan.pairs.every(pair => exact(pair,['reference','challenger']) && typeof pair.reference === 'string' && typeof pair.challenger === 'string')) {
-    throw new Error('Use a JSON plan with id, question, horizon and 1–64 pairs. Each pair names a reference and challenger.');
+    throw new Error('Use a JSON plan with id, question, horizon and 1 to 64 pairs. Each pair names a reference and challenger.');
   }
   await requireFreshLedger();
   for (const key of ['id','question','horizon']) field('seal-trial',key).value = plan[key];
@@ -1132,7 +1147,7 @@ submit('restore', async () => {
 void action(async () => {
   db = await openDatabase();
   if (typeof BroadcastChannel === 'function') {
-    changes = new BroadcastChannel('crypto-research-forecast-register-changes');
+    changes = new BroadcastChannel(STORAGE + '-changes');
     changes.onmessage = event => {
       if (event.data !== revision) {
         if (event.data > revision) {
@@ -1164,7 +1179,11 @@ void action(async () => {
     };
   }
   await refreshStored();
+  if (sample) {
+    $('sample-banner').hidden = false;
+    await persist(await sampleLedger());
+  }
   await render();
   $('workspace').hidden = false;
-  return 'Local register ready.';
+  return sample ? 'Sample register ready.' : 'Local register ready.';
 });

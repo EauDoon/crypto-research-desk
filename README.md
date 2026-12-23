@@ -32,14 +32,21 @@ Research Desk.” Keep it research-only: no trading or account connections.
 If independent review isn't available, disclose that; don't claim it ran.
 ```
 
-**To see the workbench now,** open [crypto-research-desk.vercel.app](https://crypto-research-desk.vercel.app). It starts on the DEMO and keeps your packets in your browser. To run it yourself, use Node 24.x. From the repo root:
+**To see the workbench now,** open [crypto-research-desk.vercel.app](https://crypto-research-desk.vercel.app). It starts on the DEMO and keeps your packets in your browser.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/workbench-dark.png">
+  <img src=".github/assets/workbench-light.png" width="100%" alt="The research workspace with the fictional DEMO packet: the reference price, a chart of bear ceilings and bull floors for four horizons, and the packet structure checks.">
+</picture>
+
+To run it yourself, use Node 24.x. From the repo root:
 
 ```sh
 npm ci --ignore-scripts
 npm run dev
 ```
 
-Open the local URL printed by the server (usually `http://127.0.0.1:4173`). Inspect the DEMO, or choose **New packet** for a blank one. **Explore research routes** opens the [route atlas](web/atlas.html). For a built preview, run `npm run build`, then `npm run preview`.
+Open the local URL printed by the server (usually `http://127.0.0.1:4173`). Inspect the DEMO, or choose **New packet** for a blank one. **Routes** opens the [route map](web/atlas.html) and **Register** opens the forecast register. A [sample register](https://crypto-research-desk.vercel.app/registry.html?sample) shows scored, disputed and unobserved forecasts, all fictional. For a built preview, run `npm run build`, then `npm run preview`.
 
 ## Who does what?
 

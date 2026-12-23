@@ -4,85 +4,105 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A browser-only workspace for crypto research packets, dated evidence, scenario checks, and independent risk records. No live feed or trading.">
-  <meta name="theme-color" content="#142d34">
+  <meta name="theme-color" content="#10282e">
   <title>Crypto Research Desk | Research workspace</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">Skip to research workspace</a>
   <div id="print-identity" class="print-identity" aria-hidden="true"></div>
+  <div class="desk">
   <aside class="sidebar" aria-label="Desk navigation">
     <a class="brand" href="#workspace">
       <span class="brand-mark" aria-hidden="true">c<span>.</span></span>
-      <span>crypto <span class="brand-subtitle">research desk</span></span><span class="visually-hidden"> home</span>
+      <span>Crypto <span class="brand-subtitle">Research Desk</span></span><span class="visually-hidden"> home</span>
     </a>
-    <p class="nav-label requires-app">YOUR WORKSPACE</p>
-    <nav class="requires-app" aria-label="Research sections">
-      <a href="#workspace" aria-current="page"><span aria-hidden="true">01</span> Overview</a>
-      <a href="#scenarios"><span aria-hidden="true">02</span> Scenarios</a>
-      <a href="#evidence"><span aria-hidden="true">03</span> Evidence</a>
-      <a href="#method"><span aria-hidden="true">04</span> Method</a>
-      <a href="#guide"><span aria-hidden="true">05</span> Field guide</a>
-    </nav>
+    <div class="section-nav requires-app">
+      <p class="nav-label">This packet</p>
+      <nav aria-label="Research sections">
+        <a href="#workspace" aria-current="location">Overview</a>
+        <a href="#scenarios">Scenarios</a>
+        <a href="#evidence">Evidence</a>
+        <a href="#method">Method</a>
+        <a href="#guide">Field guide</a>
+      </nav>
+    </div>
+    <div class="desk-nav">
+      <p class="nav-label">Desk tools</p>
+      <nav aria-label="Desk tools">
+        <a href="/registry.html" target="_blank" rel="noopener noreferrer">Register<span class="visually-hidden"> (opens in a new tab)</span></a>
+        <a href="/atlas.html" target="_blank" rel="noopener noreferrer">Routes<span class="visually-hidden"> (opens in a new tab)</span></a>
+      </nav>
+    </div>
     <div class="sidebar-bottom">
-      <div class="local-label"><span aria-hidden="true"></span> Browser only</div>
-      <p>No live feed.<br>No account connections.<br>No execution.</p>
+      <p>Runs in your browser. No live feed, no account connections, no execution.</p>
       <a class="repository-link" href="https://github.com/EauDoon/crypto-research-desk" target="_blank" rel="noopener noreferrer">Project on GitHub <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
     </div>
   </aside>
   <div class="shell">
-    <header class="utility-bar">
-      <span class="breadcrumb">Desk <span aria-hidden="true">/</span> Research workspace</span>
-      <div id="import-zone" class="actions requires-app">
-        <button id="load-demo" class="button subtle" type="button">Load demo</button>
-        <button id="new-packet" class="button" type="button">New packet</button>
-        <button id="import-packet" class="button primary" type="button" aria-describedby="drop-hint"><span aria-hidden="true">↑</span> Import JSON</button>
-        <input id="packet-file" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-label="Choose a research packet JSON file">
-        <span id="drop-hint" class="small-copy">or drop JSON here</span>
-      </div>
-    </header>
     <main id="workspace" tabindex="-1">
       <div class="page-heading">
-        <div><p class="eyebrow">EVIDENCE BEFORE CONVICTION</p><h1>Research workspace</h1>
-          <p class="intro">Inspect the thesis. Test the scenarios. Keep the uncertainty in view.</p>
-          <a href="/registry.html" target="_blank" rel="noopener noreferrer">Open forecast register <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
-          · <a href="/atlas.html" target="_blank" rel="noopener noreferrer">Explore research routes <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a></div>
-        <span class="boundary-tag">Research only</span>
+        <div><h1>Research workspace</h1>
+          <p class="intro">Inspect the thesis, test the scenarios and see what is still unknown. Research only.</p></div>
+        <div id="import-zone" class="actions requires-app">
+          <button id="load-demo" class="subtle" type="button">Load demo</button>
+          <button id="new-packet" type="button">New packet</button>
+          <button id="import-packet" class="primary" type="button" aria-describedby="drop-hint">Import JSON</button>
+          <input id="packet-file" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-label="Choose a research packet JSON file">
+          <span id="drop-hint" class="small-copy">or drop JSON here</span>
+        </div>
       </div>
       <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
       <div id="app-error" class="notice error-notice" role="alert" hidden></div>
       <div id="startup-status" class="notice error-notice" role="alert">Research workbench unavailable. JavaScript must load successfully before a packet can be viewed, imported, edited, exported, saved, or printed. No packet is loaded or sent.</div>
       <div id="provenance" class="provenance-banner requires-app">
-        <span id="provenance-tag" class="tag amber">SYNTHETIC EXAMPLE</span>
+        <span id="provenance-tag" class="tag amber">Synthetic example</span>
         <p id="provenance-text">Fictional inputs and a fictional review. This is an interface example, not a market forecast.</p>
       </div>
       <section class="packet-context panel requires-app" aria-labelledby="asset-name">
         <div class="asset-heading">
           <span id="asset-symbol" class="asset-symbol">DEMO</span>
-          <div><p class="eyebrow">CURRENT PACKET</p><h2 id="asset-name">Demonstration asset</h2><p id="venue" class="muted"></p></div>
+          <div><h2 id="asset-name">Demonstration asset</h2><p id="venue" class="muted"></p></div>
         </div>
         <dl class="context-facts">
           <div><dt>Reference price</dt><dd id="reference-price"></dd></div>
-          <div><dt>Captured at</dt><dd id="reference-time" class="timestamp"></dd></div>
+          <div><dt>Captured at</dt><dd id="reference-time"></dd></div>
           <div><dt>Probability basis</dt><dd id="probability-basis"></dd></div>
         </dl>
         <div class="packet-toolbar">
-          <div class="actions"><button id="edit-details" class="button small" type="button">Edit details</button><button id="renew-packet" class="button small subtle" type="button">Start renewal draft</button><button id="undo-edit" class="button small subtle" type="button" disabled>Undo saved edit</button><button id="edit-json" class="button small subtle" type="button">Edit full packet</button></div>
-          <div class="actions"><button id="copy-json" class="button small subtle" type="button">Copy JSON</button><button id="export-json" class="button small subtle" type="button">Export JSON</button><button id="export-bundle" class="button small subtle" type="button">Export packet bundle</button><button id="export-receipt" class="button small subtle" type="button">Export check receipt</button><button id="export-csv" class="button small subtle" type="button">Export scenario CSV</button><button id="export-brief" class="button small subtle" type="button">Export brief</button><button id="print-packet" class="button small subtle" type="button">Print / PDF</button></div>
+          <div class="actions">
+            <button id="edit-details" type="button">Edit details</button>
+            <button id="renew-packet" class="subtle" type="button">Start renewal draft</button>
+            <button id="edit-json" class="subtle" type="button">Edit full packet</button>
+            <button id="undo-edit" class="subtle" type="button" disabled>Undo saved edit</button>
+          </div>
+          <div class="actions export-actions">
+            <button id="print-packet" class="subtle" type="button">Print / PDF</button>
+            <button id="open-exports" class="menu-button" type="button" popovertarget="export-menu">Export</button>
+            <div id="export-menu" class="export-menu" popover aria-label="Export this packet">
+              <div><button id="export-json" type="button">Export JSON</button><p>The full packet. Import it again to continue.</p></div>
+              <div><button id="export-bundle" type="button">Export packet bundle</button><p>The packet with its check receipt, ready for the forecast register.</p></div>
+              <div><button id="export-brief" type="button">Export brief</button><p>A Markdown brief that lists every open gap.</p></div>
+              <div><button id="export-csv" type="button">Export scenario CSV</button><p>All four horizons, one row for each scenario.</p></div>
+              <div><button id="export-receipt" type="button">Export check receipt</button><p>The packet digest and the result of the local checks.</p></div>
+              <div><button id="copy-json" type="button">Copy JSON</button><p>Puts the full packet on your clipboard.</p></div>
+            </div>
+          </div>
         </div>
       </section>
       <div class="workspace-grid requires-app">
         <div class="primary-column">
           <section class="panel chart-panel" aria-labelledby="chart-heading">
-            <div class="section-heading"><div><p class="eyebrow">THE SCENARIO MAP</p><h2 id="chart-heading" tabindex="-1">Price target range by horizon</h2></div><span id="chart-badge" class="tag"></span></div>
+            <div class="section-heading"><div><h2 id="chart-heading" tabindex="-1">Price target range by horizon</h2></div><span id="chart-badge" class="tag"></span></div>
             <p id="chart-reference" class="chart-reference"></p>
             <div id="chart-area"></div>
             <p class="chart-caption">Bear ceilings and bull floors are scenario boundaries, not guaranteed closing prices. Probabilities are not additive across horizons.</p>
           </section>
           <section class="panel thesis-panel" aria-labelledby="thesis-heading">
-            <div class="section-heading"><div><p class="eyebrow">THE RESEARCH CASE</p><h2 id="thesis-heading">A thesis needs a countercase.</h2></div></div>
+            <div class="section-heading"><div><h2 id="thesis-heading">Thesis and countercase</h2></div></div>
             <div class="thesis-grid">
               <article><h3><span class="section-dot teal-dot" aria-hidden="true"></span>Thesis</h3><p id="thesis"></p></article>
               <article><h3><span class="section-dot pink-dot" aria-hidden="true"></span>Disconfirming evidence</h3><p id="countercase"></p></article>
@@ -90,49 +110,52 @@
               <article><h3>Liquidity and access evidence</h3><p id="liquidity"></p></article>
             </div>
           </section>
+          <section class="panel" aria-labelledby="repair-heading">
+            <h2 id="repair-heading">Research repair queue</h2>
+            <p class="small-copy">Open a field to resolve missing inputs. These checks never grant research clearance.</p>
+            <button id="export-repairs" class="subtle" type="button">Export repair worksheet</button>
+            <ul id="repair-list" class="text-list"></ul>
+          </section>
+          <section class="panel storage-panel" aria-labelledby="storage-heading">
+            <h2 id="storage-heading">Saved draft</h2>
+            <label class="checkbox-label" for="remember-packet"><input id="remember-packet" type="checkbox"><span>Remember in this browser</span></label>
+            <p id="storage-status" class="small-copy">Off by default. Export a copy before closing. Shared-device users can access saved drafts.</p>
+            <button id="recover-saved" class="subtle" type="button" hidden>Download unreadable draft</button>
+            <button id="clear-saved" class="subtle" type="button">Clear saved draft</button>
+          </section>
         </div>
         <div class="secondary-column">
           <section class="panel gate-panel" aria-labelledby="gate-heading">
-            <p class="eyebrow">LOCAL CHECKS</p><h2 id="gate-heading">Packet structure</h2>
+            <h2 id="gate-heading">Packet structure</h2>
             <div id="structure-status" class="structure-status"></div>
             <p class="small-copy">A structural check does not verify a source, authenticate a reviewer, or establish forecast accuracy.</p>
             <details><summary>Check a saved receipt</summary>
               <p class="small-copy">Compare a receipt with this packet. Matching bytes and recorded local checks do not authenticate a reviewer or verify sources.</p>
               <label for="receipt-json">Check receipt JSON</label><textarea id="receipt-json" rows="4" maxlength="65536" spellcheck="false" autocomplete="off"></textarea>
-              <button id="verify-receipt" class="button small" type="button">Check receipt against packet</button>
+              <button id="verify-receipt" type="button">Check receipt against packet</button>
               <p id="receipt-result" role="status" class="small-copy"></p>
             </details>
             <ul id="gate-checks" class="gate-checks"></ul>
             <details id="gap-details" class="gap-details"><summary id="gap-summary"></summary><ul id="gap-list"></ul></details>
           </section>
           <section class="panel risk-panel" aria-labelledby="risk-heading">
-            <p class="eyebrow">INDEPENDENT RISK</p><h2 id="risk-heading">Submitted review record</h2>
+            <h2 id="risk-heading">Independent risk review</h2>
             <span id="review-status" class="tag amber"></span>
             <dl class="review-facts"><div><dt>Reviewer alias</dt><dd id="reviewer"></dd></div><div><dt>Recorded at</dt><dd id="reviewed-at"></dd></div></dl>
             <p id="review-notes" class="small-copy"></p>
-            <button id="export-risk-handoff" class="button small subtle" type="button">Export independent review handoff</button>
-            <button id="export-risk-worksheet" class="button small subtle" type="button">Export submitted risk worksheet</button>
+            <button id="export-risk-handoff" class="subtle" type="button">Export independent review handoff</button>
+            <button id="export-risk-worksheet" class="subtle" type="button">Export submitted risk worksheet</button>
             <p class="small-copy">A separate JSON handoff excludes the producer thesis and scenario rationale. The mandate, run ledger, and conflict ledger must be supplied separately.</p>
             <details class="gap-details"><summary>Submitted review assertions</summary><div id="assertion-record"></div></details>
             <p class="review-caveat">Self-reported. Identity, independence, and approval authority are not authenticated.</p>
           </section>
-          <section class="panel storage-panel" aria-labelledby="storage-heading">
-            <h2 id="storage-heading">Keep control of your draft.</h2>
-            <label class="checkbox-label" for="remember-packet"><input id="remember-packet" type="checkbox"><span>Remember in this browser</span></label>
-            <p id="storage-status" class="small-copy">Off by default. Export a copy before closing. Shared-device users can access saved drafts.</p>
-            <button id="recover-saved" class="button small subtle" type="button" hidden>Download unreadable draft</button>
-            <button id="clear-saved" class="button small subtle" type="button">Clear saved draft</button>
-          </section>
         </div>
       </div>
-      <section class="panel requires-app" aria-labelledby="repair-heading">
-        <h2 id="repair-heading">Research repair queue</h2>
-        <p class="small-copy">Open a field to resolve missing inputs. These checks never grant research clearance.</p>
-        <button id="export-repairs" class="button small subtle" type="button">Export repair worksheet</button>
-        <ul id="repair-list" class="text-list"></ul>
-      </section>
       <section id="scenarios" class="panel scenarios-section requires-app" aria-labelledby="scenarios-heading">
-        <div class="section-heading"><div><p class="eyebrow">FOUR HORIZONS, SEPARATE DISTRIBUTIONS</p><h2 id="scenarios-heading">Scenario tables</h2></div><span class="muted small-copy">Lower bound included. Upper bound excluded.</span></div>
+        <div class="section-heading"><div><h2 id="scenarios-heading">Scenario tables</h2></div><span class="muted small-copy">Lower bound included. Upper bound excluded.</span></div>
+        <div id="horizon-tabs" class="horizon-tabs" role="tablist" aria-label="Forecast horizons"></div>
+        <div id="horizon-panels"></div>
+        <h3 class="tools-heading">Scenario tools</h3>
         <details><summary>Compare all four horizon boundaries</summary>
           <p class="small-copy">Submitted boundaries are shown only when the existing packet gate permits the chart. They are not expected values or guaranteed outcomes.</p>
           <div id="horizon-overview" class="table-scroll" tabindex="0" role="region" aria-label="All horizon boundaries"></div>
@@ -140,41 +163,41 @@
         <details class="sensitivity-controls"><summary>Explore reference-price sensitivity</summary>
           <p class="small-copy">Arithmetic only. Hold submitted thresholds fixed and calculate their percentage distance from a hypothetical price. This neither updates the forecast cutoff nor recalibrates probabilities.</p>
           <label for="sensitivity-price">Hypothetical reference price</label><input id="sensitivity-price" type="number" min="0" max="1000000000000" step="any">
-          <button id="calculate-sensitivity" class="button small" type="button">Calculate threshold distances</button>
+          <button id="calculate-sensitivity" type="button">Calculate threshold distances</button>
           <p id="sensitivity-status" role="status"></p><ul id="sensitivity-results" class="text-list"></ul>
         </details>
         <details><summary>Explore submitted scenario intervals</summary>
           <p class="small-copy">Locate a hypothetical price in each submitted horizon. Lower bounds are included; upper bounds are excluded. This is not an observed outcome, price forecast, or trade instruction.</p>
           <div class="source-controls"><label for="classification-price">Hypothetical price in quote currency<input id="classification-price" type="number" min="0" max="1000000000000" step="any"></label></div>
-          <button id="classify-price" class="button small" type="button">Locate hypothetical price</button>
+          <button id="classify-price" type="button">Locate hypothetical price</button>
           <p id="classification-status" role="status" class="small-copy"></p>
           <ul id="classification-results" class="text-list"></ul>
           <h3>Bound a price-range probability</h3>
           <p class="small-copy">A partially intersected scenario may contribute none or all of its submitted probability. The minimum counts fully contained scenarios; the maximum counts all intersecting scenarios. These are bounds on supplied judgments, not calibrated likelihoods.</p>
           <div class="source-controls"><label for="probability-lower">Included lower price<input id="probability-lower" type="number" min="0" max="1000000000000" step="any"></label>
           <label for="probability-upper">Excluded upper price (blank means unbounded)<input id="probability-upper" type="number" min="0" max="1000000000000" step="any"></label></div>
-          <button id="calculate-probability-bounds" class="button small" type="button">Calculate probability bounds</button>
+          <button id="calculate-probability-bounds" type="button">Calculate probability bounds</button>
           <p id="probability-status" role="status" class="small-copy"></p>
           <ul id="probability-results" class="text-list"></ul>
         </details>
         <details><summary>Plan manual research monitoring</summary>
           <p class="small-copy">Review submitted triggers and invalidations across horizons. This is a manual worksheet; no alerts, market checks, orders, or probability updates run in the background.</p>
-          <button id="export-monitoring" class="button small subtle" type="button">Export monitoring worksheet</button>
+          <button id="export-monitoring" class="subtle" type="button">Export monitoring worksheet</button>
           <ul id="monitoring-checklist" class="text-list"></ul>
         </details>
-        <div id="horizon-tabs" class="horizon-tabs" role="tablist" aria-label="Forecast horizons"></div>
-        <div id="horizon-panels"></div>
       </section>
       <section id="evidence" class="panel evidence-section requires-app" aria-labelledby="evidence-heading">
-        <div class="section-heading"><div><p class="eyebrow">THE SOURCE RECORD</p><h2 id="evidence-heading">Evidence, with its dates.</h2></div><span id="source-count" class="tag"></span></div>
+        <div class="section-heading"><div><h2 id="evidence-heading">Dated evidence</h2></div><span id="source-count" class="tag"></span></div>
         <p class="section-description">These are supplied claims and excerpts. Source pages open only when you choose a link; the app does not retrieve or verify them.</p>
-        <button id="export-evidence-csv" class="button small subtle" type="button">Export complete evidence CSV</button>
+        <button id="export-evidence-csv" class="subtle" type="button">Export complete evidence CSV</button>
         <div class="source-controls">
           <label for="source-search">Search evidence<input id="source-search" type="search" maxlength="200" placeholder="Title, claim, excerpt, or source ID"></label>
           <label for="source-type">Source type<select id="source-type"><option value="all">All sources</option><option value="primary">Primary</option><option value="secondary">Secondary</option></select></label>
           <label for="source-coverage">Submitted review coverage<select id="source-coverage"><option value="all">All coverage</option><option value="listed">Listed in review</option><option value="unlisted">Not listed in review</option></select></label>
           <p id="source-results" role="status" class="small-copy"></p>
         </div>
+        <div id="source-list"></div>
+        <h3 class="tools-heading">Evidence checks</h3>
         <details><summary>Source recency and review coverage</summary>
           <p class="small-copy">Age is measured at the packet cutoff. A recent capture does not establish accuracy or current relevance. Review coverage is self-reported.</p>
           <ul id="evidence-audit" class="text-list"></ul>
@@ -190,28 +213,27 @@
           <p class="small-copy">Exact hostnames are counted separately. Several hosts can share an owner; several records can repeat one claim. These counts do not establish independent evidence.</p>
           <ul id="source-origin-audit" class="text-list"></ul>
         </details>
-        <div id="source-list"></div>
       </section>
       <div class="bottom-grid requires-app">
-        <section id="method" class="panel" aria-labelledby="method-heading"><p class="eyebrow">REPRODUCIBILITY</p><h2 id="method-heading">Method and limits</h2><dl id="method-list" class="method-list"></dl></section>
-        <section class="panel" aria-labelledby="unknowns-heading"><p class="eyebrow">WHAT COULD CHANGE THE VIEW</p><h2 id="unknowns-heading">Risk and uncertainty</h2><h3>Major risks</h3><ul id="risk-list" class="text-list"></ul><h3>Unresolved unknowns</h3><ul id="unknown-list" class="text-list"></ul></section>
+        <section id="method" class="panel" aria-labelledby="method-heading"><h2 id="method-heading">Method and limits</h2><dl id="method-list" class="method-list"></dl></section>
+        <section class="panel" aria-labelledby="unknowns-heading"><h2 id="unknowns-heading">Risk and uncertainty</h2><h3>Major risks</h3><ul id="risk-list" class="text-list"></ul><h3>Unresolved unknowns</h3><ul id="unknown-list" class="text-list"></ul></section>
       </div>
       <section class="panel requires-app" aria-labelledby="compare-heading">
         <h2 id="compare-heading">Compare a previous research packet</h2>
         <p class="small-copy">Paste previous JSON for the same asset and quote currency. Comparison is local, shows raw submitted changes, and never resolves evidence conflicts or grants clearance.</p>
         <details><summary>Open packet comparison</summary>
-          <div class="actions"><button id="pin-baseline" class="button small" type="button">Pin current packet as baseline</button><button id="clear-baseline" class="button small subtle" type="button" disabled>Forget pinned baseline</button></div>
+          <div class="actions"><button id="pin-baseline" type="button">Pin current packet as baseline</button><button id="clear-baseline" class="subtle" type="button" disabled>Forget pinned baseline</button></div>
           <p id="baseline-status" class="small-copy">No baseline pinned. A pinned snapshot stays in page memory only.</p>
-          <div class="actions"><button id="export-baseline" class="button small subtle" type="button" disabled>Export pinned baseline</button><button id="import-baseline" class="button small subtle" type="button">Import comparison baseline</button></div>
+          <div class="actions"><button id="export-baseline" class="subtle" type="button" disabled>Export pinned baseline</button><button id="import-baseline" class="subtle" type="button">Import comparison baseline</button></div>
           <input id="baseline-file" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-label="Choose a comparison baseline JSON file">
           <label for="comparison-json">Previous packet JSON</label><textarea id="comparison-json" rows="6" maxlength="327680" spellcheck="false" autocomplete="off"></textarea>
-          <div class="actions"><button id="compare-packets" class="button small" type="button">Compare with current packet</button><button id="clear-comparison" class="button small subtle" type="button">Clear comparison</button></div>
-          <button id="export-comparison" class="button small subtle" type="button" disabled>Export comparison worksheet</button>
+          <div class="actions"><button id="compare-packets" type="button">Compare with current packet</button><button id="clear-comparison" class="subtle" type="button">Clear comparison</button></div>
+          <button id="export-comparison" class="subtle" type="button" disabled>Export comparison worksheet</button>
           <p id="comparison-status" role="status"></p><ul id="comparison-results" class="text-list"></ul>
         </details>
       </section>
       <section id="guide" class="panel guide-section" aria-labelledby="guide-heading">
-        <div><p class="eyebrow">FIELD GUIDE</p><h2 id="guide-heading">From research packet to review.</h2><p>This workbench supports the project's named-ticker forecast contract. It does not conduct research or replace the five specialist functions.</p></div>
+        <div><h2 id="guide-heading">From research packet to review</h2><p>This workbench supports the project's named-ticker forecast contract. It does not conduct research or replace the five specialist functions.</p></div>
         <ol class="guide-steps"><li><strong>Prepare the record.</strong><span>Use dated public evidence, one exact reference price, and all four horizons. Leave unsupported forecasts incomplete.</span></li><li><strong>Inspect the gaps.</strong><span>Import schema version 1 JSON or start a blank packet. Edit details covers routine packet inputs; Edit full packet shows the exact JSON.</span></li><li><strong>Record an actual review.</strong><span>Only record a disposition after independent risk review. Editing research inputs resets an existing local review record.</span></li><li><strong>Export the result.</strong><span>JSON preserves the packet. The brief includes validation gaps. Print / PDF includes the chart when its input and review requirements are met.</span></li></ol>
       </section>
       <footer class="page-footer">
@@ -221,8 +243,9 @@
       </footer>
     </main>
   </div>
+  </div>
   <dialog id="packet-editor" aria-labelledby="editor-heading">
-    <div class="editor-header"><div><p class="eyebrow">LOCAL DRAFT</p><h2 id="editor-heading">Edit research details</h2></div><button id="close-editor" class="button small" type="button">Close</button></div>
+    <div class="editor-header"><div><h2 id="editor-heading">Edit research details</h2></div><button id="close-editor" type="button">Close</button></div>
     <div id="editor-scroll" class="editor-scroll">
       <p id="editor-help" class="editor-help">Fields may remain unknown. Editing research inputs resets the review. Save the inputs before recording a new independent review.</p>
       <div id="editor-error" class="notice error-notice" role="alert" tabindex="-1" hidden></div>
@@ -259,7 +282,7 @@
         <fieldset><legend>Dated evidence sources</legend><p class="small-copy">Record public HTTPS sources and their chronology. The workbench checks structure, not source truth.</p>
           <p id="source-editor-empty" class="small-copy">No sources added. Add dated evidence or leave the packet incomplete.</p>
           <div id="source-editor-list"></div>
-          <button id="add-source" class="button small" type="button">Add source</button>
+          <button id="add-source" type="button">Add source</button>
         </fieldset>
         <fieldset><legend>Forecast horizons</legend><p class="small-copy">All four horizons share the reference cutoff. Keep a horizon incomplete when its scenario evidence is unsupported.</p>
           <div id="horizon-editor-list"></div>
@@ -285,8 +308,8 @@
       </div>
     </div>
     <div class="editor-footer">
-      <div id="details-actions" class="editor-action-set"><button class="button primary" type="submit" form="details-form">Save details</button><span class="small-copy">Use Edit full packet only for exact JSON inspection.</span></div>
-      <div id="json-actions" class="editor-action-set" hidden><button id="apply-json" class="button primary" type="button">Validate and apply</button><span class="small-copy">Malformed packets are rejected without replacing the open packet.</span></div>
+      <div id="details-actions" class="editor-action-set"><button class="primary" type="submit" form="details-form">Save details</button><span class="small-copy">Use Edit full packet only for exact JSON inspection.</span></div>
+      <div id="json-actions" class="editor-action-set" hidden><button id="apply-json" class="primary" type="button">Validate and apply</button><span class="small-copy">Malformed packets are rejected without replacing the open packet.</span></div>
     </div>
   </dialog>
 </body>

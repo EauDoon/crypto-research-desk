@@ -57,13 +57,23 @@ function selectHorizon(id, focus = false) {
   if (focus) $('tab-' + id).focus();
 }
 
+// The section link follows the reader: the last section whose top has passed the
+// upper part of the window is the current one.
+const sectionLinks = [...document.querySelectorAll('.section-nav a')];
+const linkedSections = sectionLinks.map(link => document.querySelector(link.getAttribute('href')));
 function updateNavigation() {
-  const hash = window.location.hash || '#workspace';
-  for (const link of document.querySelectorAll('.sidebar nav a')) {
-    if (link.getAttribute('href') === hash) link.setAttribute('aria-current', 'page');
+  const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  const passed = atEnd ? linkedSections.length - 1
+    : linkedSections.findLastIndex(section => section.getBoundingClientRect().top <= window.innerHeight * .3);
+  sectionLinks.forEach((link, index) => {
+    if (index === Math.max(passed, 0)) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
-  }
+  });
 }
+const sectionObserver = new IntersectionObserver(updateNavigation, { rootMargin: '-30% 0px -70% 0px' });
+for (const section of linkedSections.slice(1)) sectionObserver.observe(section);
+// The last sections can sit below that line at the end of the page.
+new IntersectionObserver(updateNavigation, { threshold: 1 }).observe(document.querySelector('.page-footer a'));
 
 // File / packet lifecycle events
 $('load-demo').addEventListener('click', () => {
@@ -202,6 +212,10 @@ $('copy-json').addEventListener('click', async () => {
 });
 
 // Export / print events
+// The browser opens, places and dismisses the export menu. A choice closes it.
+$('export-menu').addEventListener('click', event => {
+  if (event.target.closest('button')) $('export-menu').hidePopover?.();
+});
 $('export-json').addEventListener('click', () => {
   try {
     download(JSON.stringify(packet, null, 2) + '\n', 'application/json', 'Research Packet.json');
