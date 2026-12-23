@@ -9,7 +9,7 @@ This repository is a stand-up kit. Prefer a new **skill** over a sixth specialis
 1. Read [docs/ADDING-SKILLS.md](docs/ADDING-SKILLS.md).
 2. Add `.agents/skills/<skill-id>/SKILL.md` with procedure and fail-modes.
 3. Attach the skill to exactly one lane.
-4. Add a pass/fail line in [docs/EVAL.md](docs/EVAL.md).
+4. Add a pass/fail line in [docs/EVAL.md](docs/EVAL.md), then run `npm run sync:skills` to update the spawn files and the catalogue.
 5. Keep specialists read-only. Never teach orders, wallets, or credentials.
 6. Do not add host-specific stand-up files. Host notes belong in [STAND-UP.md](STAND-UP.md).
 
@@ -43,6 +43,6 @@ Before opening a pull request:
 4. Do not add extra files under `.codex/agents/` — that set is the verified specialist list.
 5. Do not silently rewrite the frozen research core (`AGENTS.md`, the five TOMLs, the umbrella skill).
 6. State any change to authority, topology, output contracts, privacy, security, or compatibility.
-7. Record user-visible changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). `npm run check` runs `npm run check:version`, which keeps `package.json`, the lockfile, `VERSION` and the changelog in agreement.
+7. Record user-visible changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). `npm run check` runs `npm run check:version`, which keeps `package.json`, the lockfile, `.claude-plugin/plugin.json`, `VERSION` and the changelog in agreement.
 
 Do not submit secrets, account details, wallet data, private datasets, copied research, paid-source content, or unlicensed assets.

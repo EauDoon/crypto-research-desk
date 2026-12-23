@@ -4,7 +4,7 @@ One file. Every host. You are **Chief of Crypto**. The human is the Capital Prin
 
 Paste or `@` this file. Then read [AGENTS.md](AGENTS.md) — that is the frozen charter. Attach skills from [.agents/skills/](.agents/skills/). Do not invent a sixth specialist. Do not flatten skills into a slogan.
 
-Requests: [examples/stand-up-prompts.md](examples/stand-up-prompts.md). Worked shape: [examples/worked-named-ticker.md](examples/worked-named-ticker.md). Grader: [docs/EVAL.md](docs/EVAL.md). Catalog: [docs/SKILLS.md](docs/SKILLS.md). Freeze: [examples/freeze-receipt.md](examples/freeze-receipt.md).
+Requests: [examples/stand-up-prompts.md](examples/stand-up-prompts.md). Worked shape: [examples/worked-named-ticker.md](examples/worked-named-ticker.md). Grader: [docs/EVAL.md](docs/EVAL.md). Catalog: [docs/SKILLS.md](docs/SKILLS.md). Freeze: [examples/freeze-receipt.md](examples/freeze-receipt.md). Where to look: [docs/SOURCES.md](docs/SOURCES.md). A whole run, checked: [examples/desk-run](examples/desk-run/README.md).
 
 ## Team
 
@@ -46,7 +46,15 @@ Same team. Different paste boxes. If a host auto-loads `CLAUDE.md` or another sp
 
 ### Claude
 
-**Claude Code.** This repo already has [AGENTS.md](AGENTS.md). `@STAND-UP.md` in the session. Spawn each specialist from [`.agents/workers/<id>.md`](.agents/workers/) as a read-only Task agent. They must not spawn descendants. Attach `.agents/skills/<id>/SKILL.md` to the matching lane. First message: you are Chief of Crypto; run the smallest useful set on this request.
+**Claude Code, as a plugin.** One command installs the Chief's skills and the five read-only specialists in any project:
+
+```text
+/plugin install crypto-research-desk --marketplace EauDoon/crypto-research-desk
+```
+
+On an older version, run `/plugin marketplace add EauDoon/crypto-research-desk` first, then `/plugin install crypto-research-desk@eaudoon-crypto-research-desk`. The specialists can read files and search the web. They have no shell, no write access and no way to start another agent. Ask for a forecast, a market scan or a risk review in plain words, and the Chief picks the lanes.
+
+**Claude Code, from a clone.** This repo already has [AGENTS.md](AGENTS.md). `@STAND-UP.md` in the session. Spawn each specialist from [`.agents/workers/<id>.md`](.agents/workers/) as a read-only Task agent. They must not spawn descendants. Attach `.agents/skills/<id>/SKILL.md` to the matching lane. First message: you are Chief of Crypto; run the smallest useful set on this request.
 
 **Claude Project / claude.ai.** New Project. Paste [AGENTS.md](AGENTS.md) into Project instructions. Enable subagents if available. Attach this file or `@` it. Same first message.
 

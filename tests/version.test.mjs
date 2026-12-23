@@ -19,13 +19,15 @@ const CHANGELOG = [
   '[2.1.0]: https://github.com/EauDoon/crypto-research-desk/compare/v1.1.0...v2.1.0', '',
 ].join('\n');
 
-async function fixture(t, { version = '2.1.0', lockVersion = version, rootVersion = version, core = '1.1.0\n', changelog = CHANGELOG } = {}) {
+async function fixture(t, { version = '2.1.0', lockVersion = version, rootVersion = version, pluginVersion = version, core = '1.1.0\n', changelog = CHANGELOG } = {}) {
   await mkdir(work, { recursive: true });
   const directory = await mkdtemp(join(work, 'version-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await writeFile(join(directory, 'package.json'), JSON.stringify({ name: 'fixture', version }, null, 2) + '\n');
   await writeFile(join(directory, 'package-lock.json'), JSON.stringify({ name: 'fixture', version: lockVersion, lockfileVersion: 3,
     packages: { '': { name: 'fixture', version: rootVersion } } }, null, 2) + '\n');
+  await mkdir(join(directory, '.claude-plugin'));
+  await writeFile(join(directory, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'fixture', version: pluginVersion }) + '\n');
   await writeFile(join(directory, 'VERSION'), core);
   await writeFile(join(directory, 'CHANGELOG.md'), changelog);
   return directory;
@@ -60,6 +62,7 @@ test('version disagreements and malformed changelogs fail with a named problem',
   const cases = [
     [{ lockVersion: '2.0.0' }, /package-lock\.json version "2\.0\.0" differs/],
     [{ rootVersion: '2.0.0' }, /packages\[""\]\.version "2\.0\.0" differs/],
+    [{ pluginVersion: '2.0.0' }, /plugin\.json version "2\.0\.0" differs/],
     [{ version: '2.2.0', lockVersion: '2.2.0', rootVersion: '2.2.0' }, /newest CHANGELOG\.md release is 2\.1\.0 but package\.json is 2\.2\.0/],
     [{ version: '2.1.0-rc.1', lockVersion: '2.1.0-rc.1', rootVersion: '2.1.0-rc.1' }, /package\.json version must be a release version/],
     [{ core: '1.1.0' }, /VERSION must contain exactly X\.Y\.Z/],

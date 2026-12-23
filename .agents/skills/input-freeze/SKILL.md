@@ -1,6 +1,6 @@
 ---
 name: input-freeze
-description: Refuse to calculate on unfrozen current prints. Use with the Quant & portfolio (`quant_portfolio`) lane of the Crypto Fund Research team. Research only. Never place trades or connect accounts.
+description: Refuses to calculate a crypto forecast on live numbers that nobody saved. Use when a price, volatility or flow is about to enter a calculation without a stored copy. Research only.
 ---
 
 # Input freeze
@@ -12,8 +12,43 @@ Refuse to calculate on unfrozen current prints.
 ## Procedure
 
 1. Check that every current input used in a governing calc has a freeze receipt.
-2. If a required freeze is missing, return an incomplete data-gap table.
-3. Do not backfill a hash after the number is already in the brief.
+2. Match each receipt to its number: the URL is the one that was fetched, the capture time is at or before the cutoff, and the saved response contains the figure.
+3. With the saved file at hand, run `npm run check:specialist -- freeze <receipt.json> --bytes <file>`. A MISMATCH removes the input.
+4. If a required freeze is missing, return an incomplete data-gap table.
+5. Do not backfill a hash after the number is already in the brief.
+
+## Record
+
+The affected horizons become `incomplete: true`, and `gapReason` names the input and the missing receipt.
+
+## Example
+
+```json
+{
+  "horizons": [
+    {
+      "id": "12h",
+      "incomplete": true,
+      "gapReason": "EXAMPLE. The reference price has no freeze receipt."
+    },
+    {
+      "id": "24h",
+      "incomplete": true,
+      "gapReason": "EXAMPLE. The reference price has no freeze receipt."
+    },
+    {
+      "id": "3d",
+      "incomplete": true,
+      "gapReason": "EXAMPLE. The reference price has no freeze receipt."
+    },
+    {
+      "id": "7d",
+      "incomplete": true,
+      "gapReason": "EXAMPLE. The reference price has no freeze receipt."
+    }
+  ]
+}
+```
 
 ## Do not
 

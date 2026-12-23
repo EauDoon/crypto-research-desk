@@ -1,0 +1,164 @@
+{
+  "summary": "EXAMPLE. Baseline from 60% realized volatility, with a small shift to the tails for the scheduled release.",
+  "cutoff": "2026-09-10T12:00:00Z",
+  "venue": "Fictional reference venue",
+  "facts": [
+    {
+      "claim": "Baseline Bear/Base/Bull from horizon:math at price 100 and volatility 60%: 12h 12.95/73.98/13.07, 24h 17.00/72.70/10.30, 3d 13.34/76.47/10.19, 7d 13.71/76.57/9.72.",
+      "kind": "calculation",
+      "asOf": "2026-09-10T12:00:00Z"
+    },
+    {
+      "claim": "Each tail raised by 1 to 6 points for fat tails and the 12-09-2026 release.",
+      "kind": "judgment"
+    }
+  ],
+  "horizons": [
+    {
+      "id": "12h",
+      "bearUpper": 97.5,
+      "bullLower": 102.5,
+      "probabilities": [
+        14,
+        72,
+        14
+      ],
+      "drivers": [
+        "Holders reduce risk ahead of the release.",
+        "No new information before activation.",
+        "Early interest in the lower fees."
+      ],
+      "triggers": [
+        "A delay notice appears on the release page.",
+        "Price holds inside the range with no release news.",
+        "The release is tagged early or activates cleanly."
+      ],
+      "invalidations": [
+        "The release is confirmed on schedule.",
+        "Price closes beyond either boundary.",
+        "Activation fails or is rolled back."
+      ],
+      "confidence": "low",
+      "incomplete": false,
+      "gapReason": ""
+    },
+    {
+      "id": "24h",
+      "bearUpper": 97,
+      "bullLower": 104,
+      "probabilities": [
+        19,
+        69,
+        12
+      ],
+      "drivers": [
+        "Holders reduce risk ahead of the release.",
+        "No new information before activation.",
+        "Early interest in the lower fees."
+      ],
+      "triggers": [
+        "A delay notice appears on the release page.",
+        "Price holds inside the range with no release news.",
+        "The release is tagged early or activates cleanly."
+      ],
+      "invalidations": [
+        "The release is confirmed on schedule.",
+        "Price closes beyond either boundary.",
+        "Activation fails or is rolled back."
+      ],
+      "confidence": "low",
+      "incomplete": false,
+      "gapReason": ""
+    },
+    {
+      "id": "3d",
+      "bearUpper": 94,
+      "bullLower": 107,
+      "probabilities": [
+        17,
+        68,
+        15
+      ],
+      "drivers": [
+        "The release slips or fails to activate.",
+        "The release ships and use does not change yet.",
+        "The release ships and daily transactions rise."
+      ],
+      "triggers": [
+        "A delay notice appears on the release page.",
+        "Price holds inside the range with no release news.",
+        "The release is tagged early or activates cleanly."
+      ],
+      "invalidations": [
+        "The release is confirmed on schedule.",
+        "Price closes beyond either boundary.",
+        "Activation fails or is rolled back."
+      ],
+      "confidence": "low",
+      "incomplete": false,
+      "gapReason": ""
+    },
+    {
+      "id": "7d",
+      "bearUpper": 91,
+      "bullLower": 111,
+      "probabilities": [
+        18,
+        66,
+        16
+      ],
+      "drivers": [
+        "The release slips or fails to activate.",
+        "The release ships and use does not change yet.",
+        "The release ships and daily transactions rise."
+      ],
+      "triggers": [
+        "A delay notice appears on the release page.",
+        "Price holds inside the range with no release news.",
+        "The release is tagged early or activates cleanly."
+      ],
+      "invalidations": [
+        "The release is confirmed on schedule.",
+        "Price closes beyond either boundary.",
+        "Activation fails or is rolled back."
+      ],
+      "confidence": "low",
+      "incomplete": false,
+      "gapReason": ""
+    }
+  ],
+  "method": {
+    "basis": "model-derived",
+    "description": "Lognormal price with zero expected return and one constant volatility, then a judgmental shift to the tails.",
+    "sourceWindow": "11-08-2026 to 09-09-2026, UTC daily closes.",
+    "observationFrequency": "Daily",
+    "sampleSize": 30,
+    "transformations": "Sample standard deviation of 30 daily log returns times the square root of 365, scaled by the square root of hours / 8,760.",
+    "regimeAdjustment": "None. The regime reads transition.",
+    "eventAssumptions": "The release is scheduled inside the 3-day and 7-day windows.",
+    "limitations": "One venue and 30 observations. Probabilities move with the volatility input and are not calibrated."
+  },
+  "unknowns": [
+    "No listed options exist, so no implied volatility was available as a second input."
+  ],
+  "sources": [
+    {
+      "title": "EXAMPLE. Fictional DEMO/USD ticker",
+      "url": "https://api.example.com/v1/ticker?pair=DEMO-USD",
+      "type": "primary",
+      "publishedAt": "2026-09-10T11:58:10Z",
+      "capturedAt": "2026-09-10T11:58:12Z",
+      "claim": "DEMO/USD mid price is 100.00.",
+      "excerpt": "bid 99.99, ask 100.01"
+    },
+    {
+      "title": "EXAMPLE. Fictional daily closes",
+      "url": "https://api.example.com/v1/candles?pair=DEMO-USD&interval=1d",
+      "type": "primary",
+      "publishedAt": "2026-09-10T00:00:05Z",
+      "capturedAt": "2026-09-10T11:50:00Z",
+      "claim": "30-day realized volatility of DEMO/USD is 60% annualized.",
+      "excerpt": "31 daily closes to 09-09-2026"
+    }
+  ]
+}
