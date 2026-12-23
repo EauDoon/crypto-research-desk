@@ -29,6 +29,7 @@ test('a packet printed from the dark theme uses the light palette', async ({ pag
 });
 
 test('the export menu opens and closes by keyboard, and a choice closes it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await navigate(page);
   const menu = page.locator('#export-menu'), toggle = page.locator('#open-exports');
   await expect(menu).toBeHidden();
@@ -47,7 +48,8 @@ test('the export menu opens and closes by keyboard, and a choice closes it', asy
     await toggle.scrollIntoViewIfNeeded();
     const pending = page.waitForEvent('download');
     const button = await reveal(page, '#export-csv');
-    const box = await menu.boundingBox(), anchor = await toggle.boundingBox();
+    // Both boxes come from one frame, so a page that still scrolls cannot separate them.
+    const [box, anchor] = await page.evaluate(() => ['#export-menu', '#open-exports'].map(selector => document.querySelector(selector).getBoundingClientRect().toJSON()));
     // The menu touches its button, below or above it.
     expect(Math.min(Math.abs(box.y - anchor.y - anchor.height), Math.abs(anchor.y - box.y - box.height))).toBeLessThan(12);
     expect(box.x).toBeGreaterThanOrEqual(0);
