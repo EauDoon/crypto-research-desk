@@ -1,6 +1,7 @@
 {
   "summary": "EXAMPLE. Baseline from 60% realized volatility, with a small shift to the tails for the scheduled release.",
   "cutoff": "2026-09-10T12:00:00Z",
+  "referencePrice": 100,
   "venue": "Fictional reference venue",
   "facts": [
     {

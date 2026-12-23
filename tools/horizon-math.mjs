@@ -54,7 +54,7 @@ export function horizonBaseline({ price, volatility, cutoff, width = 1, bounds =
       limitations: 'Real crypto returns have fatter tails and changing volatility, so tail probabilities are understated. No calibration is claimed.',
       sampleSize,
     },
-    remaining: 'Before this becomes a Quant record, add a driver, trigger and invalidation for each scenario, a confidence, sourceWindow and observationFrequency, and the freeze receipt of the price and the volatility input.',
+    remaining: 'Before this becomes a Quant record, copy reference.price into referencePrice, and add a driver, trigger and invalidation for each scenario, a confidence, sourceWindow and observationFrequency, and the freeze receipt of the price and the volatility input.',
   };
 }
 

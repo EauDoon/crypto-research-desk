@@ -10,8 +10,8 @@
       "effort": "high",
       "task": "Anchor the reference price and read the regime.",
       "state": "completed",
-      "startedAt": "2026-09-10T12:01:00Z",
-      "endedAt": "2026-09-10T12:12:00Z"
+      "startedAt": "2026-09-10T11:15:00Z",
+      "endedAt": "2026-09-10T11:59:00Z"
     },
     {
       "agent": "fundamental_onchain",
@@ -19,8 +19,8 @@
       "effort": "high",
       "task": "Date the release and state the countercase. Added because it could change the bear scenario.",
       "state": "completed",
-      "startedAt": "2026-09-10T12:01:00Z",
-      "endedAt": "2026-09-10T12:15:00Z"
+      "startedAt": "2026-09-10T11:15:00Z",
+      "endedAt": "2026-09-10T11:50:00Z"
     },
     {
       "agent": "quant_portfolio",

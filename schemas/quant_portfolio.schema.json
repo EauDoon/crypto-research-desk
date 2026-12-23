@@ -18,6 +18,12 @@
       "type": "string",
       "format": "date-time"
     },
+    "referencePrice": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000000000000,
+      "description": "The reference price at the cutoff that every horizon was computed from."
+    },
     "venue": {
       "type": "string"
     },

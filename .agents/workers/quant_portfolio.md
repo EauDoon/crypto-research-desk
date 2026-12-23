@@ -72,7 +72,7 @@ Four horizons, nonoverlapping ranges, 100% within each horizon.
 9. If a horizon is unsupported, return an incomplete data-gap table. Never return invented percentages.
 
 Record:
-Each complete horizon needs `bearUpper`, `bullLower`, `probabilities` (Bear, Base, Bull, two decimals at most), and three each of `drivers`, `triggers`, `invalidations`, plus `confidence`. `method.basis` is `model-derived` only with a `sampleSize`.
+`referencePrice` is the price every horizon was computed from. The assembled packet takes its reference price from here. Each complete horizon needs `bearUpper`, `bullLower`, `probabilities` (Bear, Base, Bull, two decimals at most), and three each of `drivers`, `triggers`, `invalidations`, plus `confidence`. `method.basis` is `model-derived` only with a `sampleSize`.
 
 Example:
 ```json
@@ -83,6 +83,7 @@ Example:
       "kind": "calculation"
     }
   ],
+  "referencePrice": 100,
   "horizons": [
     {
       "id": "12h",
