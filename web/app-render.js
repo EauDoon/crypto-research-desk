@@ -68,10 +68,10 @@ export function renderChart(now) {
       + '. Reference ' + formatPrice(packet.reference.price) + ' ' + packet.asset.quoteCurrency + '.'));
   // Gridlines fall on round prices: a step of 1, 2, 2.5 or 5 times a power of ten.
   const rough = (high - low) / 5, power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].find(factor => factor * power >= rough) * power;
+  const factor = [1, 2, 2.5, 5, 10].find(candidate => candidate * power >= rough), step = factor * power;
   const first = Math.ceil(low / step);
-  // Enough digits to tell two neighbouring lines apart, for example 63,200 and 63,250.
-  const digits = Math.min(15, Math.max(3, Math.ceil(Math.log10(high / step)) + 1)) || 3;
+  // Every digit down to the last one the step changes, so a label is the exact price of its line.
+  const digits = Math.min(15, Math.max(3, Math.floor(Math.log10(high)) - Math.floor(Math.log10(power)) + (factor === 2.5 ? 2 : 1)));
   for (let line = 0; line < 7; line++) {
     const value = (first + line) * step;
     if (!(value <= high)) break;

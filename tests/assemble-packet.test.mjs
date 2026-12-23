@@ -30,6 +30,22 @@ test('the example run passes every lane and opens the chart gate', async () => {
   assert.equal(packet.riskReview.status, 'deliver_with_warning');
 });
 
+test('one page cited with two spellings of its URL is one source', () => {
+  const { packet, report } = build(input => {
+    input.records.fundamental_onchain.sources[0].url = 'https://api.example.com/funding?pair=DEMO-USD&interval=1d';
+    input.records.quant_portfolio.sources[0].url = 'https://api.example.com/funding?interval=1d&pair=DEMO%2DUSD#top';
+  });
+  assert.deepEqual(report.errors, []);
+  assert.equal(packet.sources.filter(source => source.url.includes('/funding')).length, 1);
+});
+
+test('the header can neither erase nor replace the venue Quant priced', () => {
+  const { venue } = records.quant_portfolio;
+  for (const value of ['', '  ', undefined, venue]) assert.equal(build(input => { input.header.asset.venue = value; }).packet.asset.venue, venue);
+  assert.throws(() => build(input => { input.header.asset.venue = 'Other venue'; }), /header venue differs/);
+  assert.equal(build(input => { delete input.records.quant_portfolio.venue; input.header.asset.venue = 'Header venue'; }).packet.asset.venue, 'Header venue');
+});
+
 test('nothing is invented for a lane that did not run', () => {
   const { packet, report } = build(input => { input.records = { quant_portfolio: input.records.quant_portfolio }; });
   assert.equal(report.valid, true);

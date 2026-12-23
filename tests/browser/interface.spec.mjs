@@ -41,8 +41,10 @@ test('the export menu opens and closes by keyboard, and a choice closes it', asy
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();
-  for (const width of [320, 1440]) {
-    await page.setViewportSize({ width, height: 700 });
+  for (const [width, height] of [[320, 700], [390, 844], [1280, 720], [1280, 560], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo(0, 0));
+    await toggle.scrollIntoViewIfNeeded();
     const pending = page.waitForEvent('download');
     const button = await reveal(page, '#export-csv');
     const box = await menu.boundingBox(), anchor = await toggle.boundingBox();
@@ -50,6 +52,8 @@ test('the export menu opens and closes by keyboard, and a choice closes it', asy
     expect(Math.min(Math.abs(box.y - anchor.y - anchor.height), Math.abs(anchor.y - box.y - box.height))).toBeLessThan(12);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
     await button.click();
     expect((await pending).suggestedFilename()).toMatch(/\.csv$/);
     await expect(menu).toBeHidden();
@@ -73,7 +77,7 @@ test('gridlines are round, distinct and inside the chart for wide, narrow and ti
   await navigate(page);
   const ticks = () => page.locator('.range-chart text[x="65"]').allTextContents().then(values => values.slice(0, -1));
   expect(await ticks()).toEqual(['60', '80', '100', '120', '140']);
-  for (const scale of [632.14, 1e-7]) {
+  for (const scale of [632.14, 1180, 1e-7]) {
     await page.evaluate(() => { window.confirm = () => true; });
     await page.locator('#load-demo').click();
     await page.locator('#edit-json').click();
@@ -89,7 +93,11 @@ test('gridlines are round, distinct and inside the chart for wide, narrow and ti
     await expect(page.locator('#notice')).toContainText('Packet imported locally');
     const labels = await ticks();
     expect(labels.length).toBeGreaterThanOrEqual(3);
-    expect(new Set(labels).size, labels.join(' ')).toBe(labels.length);
+    // The lines are evenly spaced on screen, so the prices they name must be too.
+    const values = labels.map(label => parseFloat(label) * (label.endsWith('K') ? 1000 : 1));
+    const gaps = values.slice(1).map((value, index) => value - values[index]);
+    for (const gap of gaps) expect(Math.abs(gap / gaps[0] - 1), labels.join(' ')).toBeLessThan(1e-6);
+    expect(gaps[0]).toBeGreaterThan(0);
   }
 });
 
@@ -118,6 +126,23 @@ test('an empty register explains the first steps, and the sample never writes in
   await page.getByRole('link', { name: 'Open your register' }).click();
   await expect(page.getByRole('status')).toHaveText('Local register ready.');
   await expect(page.locator('#queue')).toContainText('No forecasts are registered');
+});
+
+test('a damaged stored sample is rebuilt', async ({ page }) => {
+  await gotoOnce(page, '/registry.html?sample');
+  await expect(page.getByRole('status')).toHaveText('Sample register ready.');
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('crypto-research-forecast-register-sample', 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const transaction = open.result.transaction('journal', 'readwrite'), store = transaction.objectStore('journal'), current = store.get('current');
+      current.onsuccess = () => { current.result.ledger.events[0].hash = 'damaged'; store.put(current.result, 'current'); };
+      transaction.oncomplete = () => { open.result.close(); resolve(); };
+    };
+  }));
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Sample register ready.');
+  await expect(page.locator('#queue tbody tr')).toHaveCount(12);
 });
 
 test('the asset diligence route keeps its two evidence lanes apart', async ({ page }) => {

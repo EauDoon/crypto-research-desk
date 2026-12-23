@@ -20,7 +20,7 @@ Lock one cutoff with a source-freeze receipt before any lane runs.
 
 ## Record
 
-Keep captures under `captures/`, then build the receipt with `npm run --silent freeze:receipt -- captures/<file> --url <URL> --captured-at <time>`. It computes the hash from the bytes. The same cutoff goes into every lane's `cutoff` field.
+Keep captures under `captures/`, then build the receipt. In a clone of this repository, `npm run --silent freeze:receipt -- captures/<file> --url <URL> --captured-at <time>` computes the hash from the bytes. Elsewhere, run `sha256sum <file>` and `wc -c <file>`, or leave the hash UNKNOWN. The same cutoff goes into every lane's `cutoff` field.
 
 ## Example
 

@@ -34,7 +34,7 @@ The result is the `evidence` assertion, with the unfrozen print named in `eviden
       "result": "UNKNOWN",
       "severity": "high",
       "evidence": "EXAMPLE. The reference price 100.00 cites a live page and a clock time. No receipt exists.",
-      "repair": "Lock a new cutoff, save the ticker response, and build a receipt with npm run freeze:receipt."
+      "repair": "Lock a new cutoff, save the ticker response, and build a freeze receipt."
     }
   ]
 }

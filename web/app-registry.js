@@ -1178,11 +1178,13 @@ void action(async () => {
       }
     };
   }
-  await refreshStored();
   if (sample) {
+    // The stored sample is replaced unread, so an old or damaged copy can never block the page.
+    const saved = await load();
+    revision = saved?.revision ?? 0;
     $('sample-banner').hidden = false;
-    await persist(await sampleLedger());
-  }
+    await persist(await sampleLedger(), saved?.ledger?.head ?? null);
+  } else await refreshStored();
   await render();
   $('workspace').hidden = false;
   return sample ? 'Sample register ready.' : 'Local register ready.';

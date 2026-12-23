@@ -11,7 +11,7 @@ Grade the packet before the operator sees a brief.
 
 ## Procedure
 
-1. Run the machine checks on every record: `npm run check:specialist -- <lane> <file.json>`. Without a shell, apply the same rules by hand from [docs/EVAL.md](../../../docs/EVAL.md) and say that you did.
+1. Run the machine checks on every record. In a clone of this repository, use `npm run check:specialist -- <lane> <file.json>`. Without a clone or a shell, apply the same rules by hand from [docs/EVAL.md](../../../docs/EVAL.md) and say that you did.
 2. Walk the manual checks in the same file: authority, allocation, fact-kind, scenario-sum and horizons, scout-state, risk-isolation, fail-intact, and source-freeze. A mechanical PASS leaves these open.
 3. Pick the three claims the answer depends on most. Reopen each source and compare the figure, the unit, and the date.
 4. Optionally send the packet (rationale stripped for Risk) to a second model with EVAL.md.

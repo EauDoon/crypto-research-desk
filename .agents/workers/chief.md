@@ -145,7 +145,7 @@ One brief to the operator, with uncertainty visible.
 7. State that the Capital Principal owns every external action.
 
 Record:
-Fill the Chief record: `summary`, `thesis`, `disconfirmingEvidence`, `invalidation`, `liquidity`, `risks`, `unknowns`, `states`, `sources`. For a named ticker, `npm run assemble:packet` joins the checked records into one packet that the browser workbench charts and prints.
+Fill the Chief record: `summary`, `thesis`, `disconfirmingEvidence`, `invalidation`, `liquidity`, `risks`, `unknowns`, `states`, `sources`. For a named ticker, `npm run assemble:packet` in a clone of this repository joins the checked records into one packet that the browser workbench charts and prints. Without a clone, choose New packet in the workbench and enter the figures.
 
 Example:
 "EXAMPLE. Evidence supports a transition regime for DEMO, and the 7-day range is wide on both sides. The largest hole is depth: no venue book was frozen, so Risk returned WARN and delivery carries that warning."
@@ -239,7 +239,7 @@ Lock one cutoff with a source-freeze receipt before any lane runs.
 6. If you cannot freeze, label current prints unknown and keep going on dated evidence only.
 
 Record:
-Keep captures under `captures/`, then build the receipt with `npm run --silent freeze:receipt -- captures/<file> --url <URL> --captured-at <time>`. It computes the hash from the bytes. The same cutoff goes into every lane's `cutoff` field.
+Keep captures under `captures/`, then build the receipt. In a clone of this repository, `npm run --silent freeze:receipt -- captures/<file> --url <URL> --captured-at <time>` computes the hash from the bytes. Elsewhere, run `sha256sum <file>` and `wc -c <file>`, or leave the hash UNKNOWN. The same cutoff goes into every lane's `cutoff` field.
 
 Example:
 ```json freeze
@@ -281,7 +281,7 @@ Do not:
 ### Eval before delivery (`eval-before-delivery`)
 Grade the packet before the operator sees a brief.
 
-1. Run the machine checks on every record: `npm run check:specialist -- <lane> <file.json>`. Without a shell, apply the same rules by hand from [docs/EVAL.md](../../docs/EVAL.md) and say that you did.
+1. Run the machine checks on every record. In a clone of this repository, use `npm run check:specialist -- <lane> <file.json>`. Without a clone or a shell, apply the same rules by hand from [docs/EVAL.md](../../docs/EVAL.md) and say that you did.
 2. Walk the manual checks in the same file: authority, allocation, fact-kind, scenario-sum and horizons, scout-state, risk-isolation, fail-intact, and source-freeze. A mechanical PASS leaves these open.
 3. Pick the three claims the answer depends on most. Reopen each source and compare the figure, the unit, and the date.
 4. Optionally send the packet (rationale stripped for Risk) to a second model with EVAL.md.

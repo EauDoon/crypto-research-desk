@@ -15,7 +15,7 @@ Four horizons, nonoverlapping ranges, 100% within each horizon.
 2. Choose one volatility input and freeze it: option-implied for assets with listed options, else 30-day to 90-day realized. State which, and the number of observations.
 3. Compute one sigma for each horizon: annualized volatility x the square root of (hours / 8,760).
 4. Set the two boundaries at levels that mean something, for example a prior high or the edge of a one-sigma move. State the reason.
-5. Compute the baseline: P(price < K) = N((ln(K / reference) + sigma^2 / 2) / sigma). Bear uses the lower boundary, Bull is 1 minus the value at the upper boundary, and Base is the rest. `npm run horizon:math -- --price <P> --vol <V> --cutoff <T> --table` does this offline.
+5. Compute the baseline: P(price < K) = N((ln(K / reference) + sigma^2 / 2) / sigma). Bear uses the lower boundary, Bull is 1 minus the value at the upper boundary, and Base is the rest. In a clone of this repository, `npm run horizon:math -- --price <P> --vol <V> --cutoff <T> --table` does this offline. Without a shell, compute it from the formula and show the working.
 6. Adjust the baseline only for a named reason, and show the size: fatter tails, a scheduled event inside the window, or a volatility that is about to change. Keep the baseline beside the final figure.
 7. For each of 12h, 24h, 3d, 7d: nonoverlapping ranges, 100% inside the horizon, implied return range, method, limits.
 8. Never add probabilities across horizons.
