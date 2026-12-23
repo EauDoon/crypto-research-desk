@@ -10,7 +10,9 @@ The existing [research workflow](../AGENTS.md) remains authoritative. A complete
 2. Choose **New packet** for empty research fields, or **Load demo** to inspect a fictional DEMO packet.
 3. Use **Edit details** for the asset, reference cutoff, thesis, risks, method, dated sources, four horizon scenarios, and manual review record. Use **Edit full packet** only for exact JSON inspection.
 4. Import an existing UTF-8 JSON packet with **Import JSON** or by dropping one JSON file into the header. Strict decoding, parsing, and validation happen in the browser. Invalid input leaves the open packet unchanged. To run the same checks without a browser, see [Check a packet offline](#check-a-packet-offline).
-5. Copy or export JSON for a portable, editable raw record. Export a Markdown brief for text and tables. Use **Print / PDF** for the chart and all four horizon tables.
+5. Open the **Export** menu to copy or save JSON as a portable, editable raw record, or to save a Markdown brief for text and tables. Use **Print / PDF** for the chart and all four horizon tables.
+
+The pages follow the light or dark setting of your system. Printing always uses the light palette. Dates read as `20 Aug 2026`, with the exact ISO instant beside them or in the tooltip.
 
 The example's asset, price, probabilities, sources, and people are fictional. It is not a forecast or a record of a completed independent review. New packets use empty text and `null` for unknown values; they do not inherit the example's forecasts.
 

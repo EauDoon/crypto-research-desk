@@ -180,7 +180,7 @@ function sealStudy(forecasts,studies,command,at,seq) {
   guard(!studies.has(id),'Study ID is already sealed.');
   guard(bounded(question,2000),'Supply a study question of up to 2000 characters.');
   guard(Array.isArray(members) && members.length >= 1 && members.length <= 128 &&
-    new Set(members).size === members.length,'Choose 1–128 distinct original case IDs.');
+    new Set(members).size === members.length,'Choose 1 to 128 distinct original case IDs.');
   let kind;
   for (const member of members) {
     const f = forecasts.get(member);
@@ -208,7 +208,7 @@ function sealTrial(forecasts,trials,command,at,seq) {
   const {id,question,horizon,pairs} = command;
   guard(!trials.has(id),'Trial ID is already sealed.');
   guard(bounded(question,2000) && Array.isArray(pairs) && pairs.length >= 1 && pairs.length <= 64,
-    'Supply a question of up to 2000 characters and 1–64 pairs.');
+    'Supply a question of up to 2000 characters and 1 to 64 pairs.');
   const members = new Set(), targets = new Set();
   for (const pair of pairs) {
     guard(exact(pair,['reference','challenger']),'Each pair needs exactly reference and challenger.');
@@ -230,7 +230,7 @@ async function apply({forecasts,studies,trials}, command, at, seq) {
   const {type,id} = command ?? {};
   const optional = type === 'observe' && Object.hasOwn(command,'artifact') ? ['artifact'] : [];
   guard(Object.hasOwn(fields,type) && exact(command,['type','id',...fields[type],...optional]),'Unsupported operation or unexpected fields.');
-  guard(typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(id),'Use a forecast ID of 1–64 letters, numbers, dots, underscores or hyphens.');
+  guard(typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(id),'Use a forecast ID of 1 to 64 letters, numbers, dots, underscores or hyphens.');
   if (type === 'seal-trial') return sealTrial(forecasts,trials,command,at,seq);
   if (type === 'seal-study') return sealStudy(forecasts,studies,command,at,seq);
   let forecast = forecasts.get(id);

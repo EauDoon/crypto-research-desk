@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect, gotoOnce, checkAccessibility } from './harness.mjs';
+import { test, expect, gotoOnce, checkAccessibility, reveal } from './harness.mjs';
 import { emptyLedger, appendEvent } from '../../web/forecast-ledger.js';
 import { syntheticHandoffArchives } from '../../examples/synthetic-handoff.mjs';
 import { syntheticResolutionArchive } from '../../examples/synthetic-resolution.mjs';
@@ -40,9 +40,10 @@ test('register a workbench bundle, retain and challenge observations, replay a r
   context.on('page', child => child.on('pageerror', err => pageErrors.push(err.message)));
   await page.clock.setFixedTime(new Date(freeze));
   await gotoOnce(page);
+  await reveal(page, '#export-bundle');
   const bundle = await download(page, 'Export packet bundle');
   const opened = context.waitForEvent('page');
-  await page.getByRole('link', { name: /Open forecast register/ }).click();
+  await page.getByRole('link', { name: /^Register/ }).click();
   const register = await opened;
   await register.clock.setFixedTime(new Date(freeze));
   await expect(register.getByRole('heading', { name: 'Forecast register', exact: true })).toBeVisible();
@@ -334,7 +335,7 @@ test('register a successor, compare absolute horizon ends, preserve a stale revi
     await page.getByLabel('Observation horizon').selectOption(horizon);
     await page.getByLabel(/Completed capture JSON/).setInputFiles(jsonFile('close.json', capture(1, scoreTime)));
     await page.getByRole('button', { name: 'Retain capture' }).click();
-    await expect(page.locator('#captures')).toContainText(original.horizons[1].endAt.slice(0,10));
+    await expect(page.locator('#captures time[datetime^="' + original.horizons[1].endAt.slice(0,10) + '"]')).toHaveCount(1);
     await expect(page.locator('#horizons tbody tr').filter({ hasText: horizon }).first()).toContainText('scored');
     await expect(page.getByLabel('Selected forecast')).toHaveValue(id);
   }

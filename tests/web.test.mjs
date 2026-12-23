@@ -485,13 +485,13 @@ function loadedNavigationDocument(paths, documentId = 'first') {
   return { origin: PREVIEW_ORIGIN, path: '/', readyState: 'complete', documentId,
     nativeEvents: ['domcontentloaded', 'load'], symbol: 'DEMO', hasChart: true, assertionCount: 5,
     modulePath: paths.find(path => path.startsWith('/app.')),
-    stylesheets: [{ path: paths.find(path => path.startsWith('/styles.')), rules: 100 }] };
+    stylesheets: ['/theme.', '/styles.'].map(prefix => ({ path: paths.find(path => path.startsWith(prefix)), rules: 100 })) };
 }
 
 test('Firefox navigation recovery requires the exact completed and successful startup signature', () => {
   const hash = '0'.repeat(64);
   const paths = ['/', ...['app', 'packet', 'example'].map(name => '/' + name + '.' + hash + '.js'),
-    '/styles.' + hash + '.css', '/favicon.' + hash + '.svg'];
+    '/theme.' + hash + '.css', '/styles.' + hash + '.css', '/favicon.' + hash + '.svg'];
   const baseline = {
     browserName: 'firefox', errorName: 'TimeoutError', reload: false,
     documentState: loadedNavigationDocument(paths), events: [], failures: [], pending: [], runtimeErrors: [],
@@ -507,6 +507,8 @@ test('Firefox navigation recovery requires the exact completed and successful st
     { documentState: { ...baseline.documentState, hasChart: false } },
     { documentState: { ...baseline.documentState, assertionCount: 0 } },
     { documentState: { ...baseline.documentState, stylesheets: [] } },
+    { documentState: { ...baseline.documentState, stylesheets: baseline.documentState.stylesheets.slice(1) } },
+    { documentState: { ...baseline.documentState, stylesheets: baseline.documentState.stylesheets.toReversed() } },
     { documentState: { ...baseline.documentState, documentId: '' } },
     { documentState: { unavailable: true } },
     { failures: [{ path: '/app.js', error: 'failed' }] }, { pending: ['/app.js'] },
@@ -595,7 +597,7 @@ test('Firefox startup recovery verifies cached pages and preserves subsequent fa
 
 test('a slow startup probe of a loaded document settles instead of failing', async t => {
   t.mock.method(console, 'warn', () => {});
-  const paths = ['/', '/app.' + 'a'.repeat(64) + '.js', '/styles.' + 'b'.repeat(64) + '.css'];
+  const paths = ['/', '/app.' + 'a'.repeat(64) + '.js', '/theme.' + 'c'.repeat(64) + '.css', '/styles.' + 'b'.repeat(64) + '.css'];
   const loadedPage = probes => {
     const page = new EventEmitter(); let gotos = 0, reads = 0;
     page.addInitScript = async () => {};
@@ -654,7 +656,8 @@ test('every id-bearing workbench button is bound to a listener', async () => {
   const unbound = [];
   for (const tag of buttons) {
     const id = /\bid="([^"]+)"/.exec(tag)?.[1];
-    if (!id) continue;
+    // popovertarget is the browser's own binding, so it needs no listener.
+    if (!id || /\bpopovertarget="/.test(tag)) continue;
     if (!modules.includes("$('" + id + "').addEventListener")) unbound.push(id);
   }
   assert.deepEqual(unbound, [], 'rendered buttons with no listener: ' + unbound.join(', '));

@@ -1,6 +1,12 @@
 # Forecast register and retrospective audit
 
-The packet editor remains the place to prepare and check research. Open **Forecast register** from the workbench to log a checked packet. A register owns a collection of forecasts and their retained observations. The browser stores it in IndexedDB on that browser origin. The Node 24 CLI uses a local SQLite file. Both read the same portable backup and apply the same rules.
+The packet editor remains the place to prepare and check research. Open **Register** from the workbench to log a checked packet. A register owns a collection of forecasts and their retained observations. The browser stores it in IndexedDB on that browser origin. The Node 24 CLI uses a local SQLite file. Both read the same portable backup and apply the same rules.
+
+## Look at a filled register first
+
+Open `/registry.html?sample`, or follow the link in an empty register. The sample holds three fictional forecasts with scored, disputed and unobserved horizons, a sealed study, a paired trial and a retrospective with one follow-up. Its dates are set relative to the current time, so some horizons are always closed and others are still open.
+
+The sample has its own browser database and is rebuilt each time you open it. Nothing you try there reaches your own register.
 
 ## Try a complete offline case
 
@@ -231,7 +237,7 @@ The shared-price assumption applies only when the cases truly refer to one compa
 
 A cohort average can hide a difference in what two forecasts scored. In the opposing-forecast fixture, both original cases earned zero Brier loss. One worksheet reported 90, and the other reported 110 for the same closing instant. A paired trial records the intended comparisons while every enrolled target is still open.
 
-Choose a question, trial ID and horizon. For each distinct target, assign an original forecast to the **reference** role and another to the **challenger** role. Both cases must have been checked with all known inputs by their receipts. Within a pair, the instrument, venue, quote currency, packet kind, absolute closing time and ordered scenario labels and price bounds must match exactly. Target timestamps with different UTC offsets may name the same close. A trial accepts 1–64 pairs. Reusing a forecast or closing target, enrolling a successor, editing the sealed roster or sealing at the close is refused.
+Choose a question, trial ID and horizon. For each distinct target, assign an original forecast to the **reference** role and another to the **challenger** role. Both cases must have been checked with all known inputs by their receipts. Within a pair, the instrument, venue, quote currency, packet kind, absolute closing time and ordered scenario labels and price bounds must match exactly. Target timestamps with different UTC offsets may name the same close. A trial accepts 1 to 64 pairs. Reusing a forecast or closing target, enrolling a successor, editing the sealed roster or sealing at the close is refused.
 
 Run a prospective rehearsal in Node 24 with a new SQLite file. Both the example register and the question use fictional data.
 
@@ -265,7 +271,7 @@ Worksheet agreement and these arithmetic differences describe this sealed roster
 
 ## Seal a study before outcomes are known
 
-Use a fixed-cohort study when you want to record which forecasts will count before their selected horizons close. In **Set up a study**, choose an ID, a research question, one horizon and 1–128 distinct original case IDs from one packet kind. An original registration with a successor still refers to its own packet and observations. Successors cannot be enrolled as separate cases. The seal requires the date of each known input and risk review to be at or before its packet receipt. The local seal time must be strictly earlier than every selected target end.
+Use a fixed-cohort study when you want to record which forecasts will count before their selected horizons close. In **Set up a study**, choose an ID, a research question, one horizon and 1 to 128 distinct original case IDs from one packet kind. An original registration with a successor still refers to its own packet and observations. Successors cannot be enrolled as separate cases. The seal requires the date of each known input and risk review to be at or before its packet receipt. The local seal time must be strictly earlier than every selected target end.
 
 The register records the question, roster order, horizon and local custody time in one immutable event. To inspect the result, choose the study and **Inspect study scorecard**. The seal sequence and hash identify the plan. The report also identifies the event prefix at the selected cutoff. Each member keeps its packet hash, target end and outcome state. A scored row includes the selected observation hash, price, category and loss. Subsequent registrations cannot enter the roster. Later evidence can change the status and scores of enrolled cases.
 

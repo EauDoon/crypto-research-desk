@@ -1,11 +1,11 @@
-import { test, expect, checkAccessibility, navigate } from './harness.mjs';
+import { test, expect, checkAccessibility, navigate, reveal } from './harness.mjs';
 import { examplePacket } from '../../web/example.js';
 const NOW = new Date('2026-08-20T10:00:00Z');
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: NOW }); await navigate(page);
 });
 async function exported(page, selector) {
-  const pending = page.waitForEvent('download'); await page.locator(selector).click();
+  const pending = page.waitForEvent('download'); await (await reveal(page, selector)).click();
   const stream = await (await pending).createReadStream(), chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
   return Buffer.concat(chunks).toString('utf8');
