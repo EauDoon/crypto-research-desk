@@ -10,6 +10,11 @@
     "assertions"
   ],
   "properties": {
+    "cutoff": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The shared cutoff of the packet that was reviewed. assemble:packet needs it to match a review with its run."
+    },
     "verdict": {
       "enum": [
         "PASS",

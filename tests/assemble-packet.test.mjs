@@ -93,6 +93,10 @@ test('records that fail their lane or use another cutoff are refused by name', (
   assert.deepEqual(broken, { packet: null, failures: [{ lane: 'quant_portfolio', errors: [{ path: '/horizons/2', rule: 'probabilities-total-100-with-two-decimals' }] }] });
   const mixed = build(input => { input.records.fundamental_onchain.cutoff = '2026-09-10T12:00:01Z'; });
   assert.deepEqual(mixed.failures, [{ lane: 'fundamental_onchain', errors: [{ path: '/cutoff', rule: 'one-shared-cutoff' }] }]);
+  const stale = build(input => { input.records.risk_officer.cutoff = '2026-09-03T12:00:00Z'; });
+  assert.deepEqual(stale.failures, [{ lane: 'risk_officer', errors: [{ path: '/cutoff', rule: 'one-shared-cutoff' }] }]);
+  const unmatched = build(input => { delete input.records.risk_officer.cutoff; });
+  assert.deepEqual(unmatched.failures, [{ lane: 'risk_officer', errors: [{ path: '/cutoff', rule: 'cutoff-required-to-match-the-run' }] }]);
   const sameInstant = build(input => { input.records.fundamental_onchain.cutoff = '2026-09-10T20:00:00+08:00'; });
   assert.deepEqual(sameInstant.failures, []);
 });
@@ -108,6 +112,17 @@ test('one page opened twice stays one source and keeps both readings', () => {
   assert.equal(merged.claim, '[Captured 2026-09-10T11:58:12Z] DEMO/USD mid price is 100.00.\n[Captured 2026-09-10T11:59:00Z] DEMO/USD mid price is 100.02.');
   assert.equal(merged.type, 'secondary', 'a disagreement about the source class takes the weaker class');
   assert.equal(packet.sources.length, 4);
+});
+
+test('a blank excerpt stays a gap when two captures merge', () => {
+  const { packet, report } = build(input => {
+    const shared = Object.values(input.records).flatMap(entry => entry.sources ?? []).filter(source => source.url.includes('/ticker'));
+    shared.forEach((source, index) => { source.excerpt = ''; source.capturedAt = '2026-09-10T11:5' + (8 + index) + ':30Z'; });
+  });
+  const index = packet.sources.findIndex(source => source.url.includes('/ticker'));
+  assert.equal(packet.sources[index].excerpt, '');
+  assert.ok(report.gaps.some(gap => gap.path === 'sources[' + index + '].excerpt'));
+  assert.equal(report.chartEligible, false);
 });
 
 test('the header accepts only its own fields', () => {

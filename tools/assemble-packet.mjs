@@ -36,7 +36,7 @@ function mergeSources(records) {
     const dated = group.filter(source => source.publishedAt);
     const oneDate = dated.every(source => timestamp(source.publishedAt) === timestamp(dated[0].publishedAt));
     const label = source => [oneCapture ? '' : '[Captured ' + source.capturedAt + '] ', oneDate || !source.publishedAt ? '' : '[Published ' + source.publishedAt + '] '].join('');
-    const join = field => unique([group.map(source => label(source) + source[field])]).join('\n');
+    const join = field => unique([group.filter(source => source[field].trim()).map(source => label(source) + source[field])]).join('\n');
     return { id: 'S' + (index + 1), title: latest.title, url: latest.url,
       type: group.every(source => source.type === 'primary') ? 'primary' : 'secondary',
       publishedAt: latest.publishedAt || (dated[0]?.publishedAt ?? ''), capturedAt: latest.capturedAt, claim: join('claim'), excerpt: join('excerpt') };
@@ -68,8 +68,10 @@ export function assemblePacket(header, records, now = Date.now()) {
   if (failures.length) return { packet: null, failures };
   const { chief, fundamental_onchain: diligence, market_regime: regime, quant_portfolio: quant, risk_officer: risk } = records;
   const cutoff = quant.cutoff;
+  // A Risk record may leave its cutoff out elsewhere. Here it is the only sign of which run was reviewed.
   for (const [lane, entry] of Object.entries(records)) {
-    if (entry.cutoff !== undefined && timestamp(entry.cutoff) !== timestamp(cutoff)) failures.push({ lane, errors: [{ path: '/cutoff', rule: 'one-shared-cutoff' }] });
+    if (entry.cutoff === undefined) failures.push({ lane, errors: [{ path: '/cutoff', rule: 'cutoff-required-to-match-the-run' }] });
+    else if (timestamp(entry.cutoff) !== timestamp(cutoff)) failures.push({ lane, errors: [{ path: '/cutoff', rule: 'one-shared-cutoff' }] });
   }
   if (failures.length) return { packet: null, failures };
   // A blank header field never erases what Quant recorded, and a different venue is a different market.
@@ -119,7 +121,7 @@ const usage = [
   '       npm run assemble:packet -- --help | --version',
   '',
   'Joins the specialist records of one named-ticker run into one packet for the browser workbench,',
-  'offline. Every record is first checked with check:specialist, and all records must share one cutoff.',
+  'offline. Every record is first checked with check:specialist, and all records must state one cutoff.',
   'A field no lane supplied stays blank and is listed as a gap. Sources that open the same page are merged.',
   '',
   'The header holds what no lane records: { "kind": "research", "preparedBy": "", "asset": { "symbol": "",',
