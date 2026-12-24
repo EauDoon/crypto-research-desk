@@ -1,5 +1,5 @@
 import {
-  HORIZONS, REVIEW_ASSERTIONS, parsePacket, endAt, validatePacket, blankPacket,
+  HORIZONS, REVIEW_ASSERTIONS, parsePacket, refuseUtf16, endAt, validatePacket, blankPacket,
   formatPrice, exportMarkdown, exportScenarioCsv, exportEvidenceCsv, exportMonitoringCsv,
   exportRiskWorksheetCsv, repairWorksheet, evidenceChronology, sourceOriginAudit,
   evidenceAudit, evidenceAgeCheck, classifyHypotheticalPrice, intervalProbabilityBounds,
@@ -457,7 +457,9 @@ $('baseline-file').addEventListener('change', async event => {
   if (!file) return;
   try {
     if (file.size > MAX_JSON_INPUT_BYTES) throw new Error('Baseline JSON must be no larger than 320 KiB.');
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+    const bytes = await file.arrayBuffer();
+    refuseUtf16(bytes);
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     const parsed = parsePacket(text);
     const candidate = parsed.format === 'crypto-research-bundle.v1' ? await readResearchBundle(text) : parsed;
     if (sequence !== baselineImportSequence) return;

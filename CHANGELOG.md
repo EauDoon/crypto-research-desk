@@ -19,6 +19,10 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 - Forecast briefs open with the answer and its largest risk, show the volatility behind each row, separate releases that are already out from events still ahead, and use one sign for each side of each horizon.
 - The Chief reads its own spawn file and `AGENTS.md` at the start. It no longer opens the skill files as well, which hold the same text.
 
+### Fixed
+
+- The command line tools, the workbench and the forecast register now say why they refuse a file saved with `>` in Windows PowerShell 5.1 (it is UTF-16) and how to make one they can read. The documented commands save files this way.
+
 ## [2.10.0] - 2026-12-23
 
 ### Added
