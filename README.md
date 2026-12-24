@@ -68,6 +68,8 @@ Every specialist returns a small JSON record. These commands check the records, 
 | Command | What it does |
 | --- | --- |
 | `npm run horizon:math -- --price 100 --vol 60 --cutoff 2026-09-10T12:00:00Z --table` | Gives a neutral baseline for 12 hours, 24 hours, 3 days and 7 days from a price and a volatility |
+| `npm run horizon:math -- --help` | Lists the inputs for a live forecast: option volatility at several expiries, option skew, daily closes and a ladder of round prices |
+| `npm run chart:ranges -- --help` | Draws the `Price target range by horizon` chart as one SVG file for light and dark pages |
 | `npm run check:specialist -- quant_portfolio examples/desk-run/quant.json` | Checks one lane record: schema, dates, sums and sources |
 | `npm run assemble:packet -- --help` | Joins checked records into one packet, and refuses a failed lane or a second cutoff |
 | `npm run check:packet -- examples/demo-packet.json` | Checks a finished packet and lists every gap |

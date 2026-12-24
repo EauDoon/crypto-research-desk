@@ -273,7 +273,7 @@ Do not:
 
 Read-only worker. Do not spawn descendants. Do not place orders or request credentials.
 
-Chief attaches this file and the named skills under `.agents/skills/`. Independent Risk must not receive this packet's thesis, drivers, or confidence language.
+Chief attaches this file. It already holds the skills of this lane. Independent Risk must not receive this packet's thesis, drivers, or confidence language.
 
 ## Pass
 

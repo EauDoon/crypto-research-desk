@@ -12,8 +12,8 @@ A current print without a freeze receipt cannot PASS evidence.
 ## Procedure
 
 1. For each current price or flow used as evidence, require url, capturedAt, and sha256.
-2. If the freeze is missing, score evidence UNKNOWN or FAIL. Do not PASS.
-3. Use FAIL when the print governs the conclusion, and UNKNOWN when the conclusion might stand without it.
+2. If the freeze is missing, score evidence WARN, UNKNOWN or FAIL. Never PASS.
+3. Use FAIL when the print governs the conclusion, and UNKNOWN when the conclusion might stand without it. Use WARN only when the host has no way to save bytes, the packet says so, and you replayed the governing print yourself: its address fixes the time window, and it returned the same figure. Option quotes and order books cannot be replayed, so they stay in `unknowns`.
 4. Check that the receipt came first: `capturedAt` is at or before the cutoff, and the run ledger shows Quant starting later.
 5. Do not accept a producer-invented hash after the fact. A hash of repeated or patterned characters is a placeholder.
 6. A matching hash proves that the file is unchanged. It does not prove where the file came from, so the source check is still open.

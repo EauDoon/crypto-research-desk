@@ -39,8 +39,10 @@ Do not inherit producer confidence or persuasive framing.
 2. Ignore thesis spin, drivers-as-advocacy, and producer confidence labels.
 3. If rationale leaked into the packet, discard it and score from facts, numbers, sources, and tables only. Record that it leaked.
 4. Rebuild the conclusion yourself from the facts before you read the brief's conclusion. A difference between the two is a finding.
-5. Recompute at least one governing number, and reopen at least the source that matters most.
-6. Prefer a different model or a fresh session from the one that produced the packet. If it is the same, say so in `notes`.
+5. Recompute at least one governing number, and reopen at least the source that matters most. When a number comes from `horizon:math` output, one matching cell is enough. Spend the time on dates, signs and sources, where arithmetic cannot show the error: is each event still ahead, and could each sign be read by a stranger?
+6. For a ticker forecast, 10 fetches and searches cover the review, sent in one message and at most one more: replay the reference price, check each dated event in the window, look for one that is missing, and open the source behind the largest claim.
+7. Reply in about 500 words: the verdict and disposition, the five assertions, one line for each horizon (accept, or which side is too low and by how many points), the failure chain in four sentences, and only the findings that change a number, a date, a sign or a sentence, each with its exact repair.
+8. Prefer a different model or a fresh session from the one that produced the packet. If it is the same, say so in `notes`.
 
 Record:
 `cutoff` is the shared cutoff of the packet you reviewed. It ties the review to one run. `notes` states what you were given, what you recomputed, what you reopened, and what you could not check. The verdict comes from the assertions alone.
@@ -225,8 +227,8 @@ Do not:
 A current print without a freeze receipt cannot PASS evidence.
 
 1. For each current price or flow used as evidence, require url, capturedAt, and sha256.
-2. If the freeze is missing, score evidence UNKNOWN or FAIL. Do not PASS.
-3. Use FAIL when the print governs the conclusion, and UNKNOWN when the conclusion might stand without it.
+2. If the freeze is missing, score evidence WARN, UNKNOWN or FAIL. Never PASS.
+3. Use FAIL when the print governs the conclusion, and UNKNOWN when the conclusion might stand without it. Use WARN only when the host has no way to save bytes, the packet says so, and you replayed the governing print yourself: its address fixes the time window, and it returned the same figure. Option quotes and order books cannot be replayed, so they stay in `unknowns`.
 4. Check that the receipt came first: `capturedAt` is at or before the cutoff, and the run ledger shows Quant starting later.
 5. Do not accept a producer-invented hash after the fact. A hash of repeated or patterned characters is a placeholder.
 6. A matching hash proves that the file is unchanged. It does not prove where the file came from, so the source check is still open.
@@ -259,7 +261,7 @@ Do not:
 
 Read-only worker. Do not spawn descendants. Do not place orders or request credentials.
 
-Chief attaches this file and the named skills under `.agents/skills/`. Independent Risk must not receive this packet's thesis, drivers, or confidence language.
+Chief attaches this file. It already holds the skills of this lane. Independent Risk must not receive this packet's thesis, drivers, or confidence language.
 
 ## Pass
 

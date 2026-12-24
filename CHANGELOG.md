@@ -6,6 +6,19 @@ Record user-visible changes under `[Unreleased]` as they merge. A release moves 
 
 ## [Unreleased]
 
+### Added
+
+- `npm run chart:ranges` draws the `Price target range by horizon` chart as one SVG file, with the odds in each zone.
+- `npm run horizon:math` takes option volatility at several expiries (`--iv`), option skew (`--wing`), a second volatility (`--versus`) and daily closes (`--closes`). It prints the odds of a touch, realized volatility with and without the largest day, averages, and how often past moves ended outside the same bounds. `--ladder` lists the odds at round prices.
+- `docs/SOURCES.md` lists sources for real yields, release dates, releases that are already out and Ether ETF flows, and explains which addresses return an old stored copy to a fetch tool.
+- `docs/EVAL.md` records the measured time, tool calls and tokens of a ticker forecast.
+
+### Changed
+
+- A ticker forecast has a fixed order: one evidence lane with three rounds of fetches, one calculation, one risk review. In test runs it took 14% to 66% less time and 24% to 62% fewer tool calls than the version before it. See `docs/EVAL.md`.
+- Forecast briefs open with the answer and its largest risk, show the volatility behind each row, separate releases that are already out from events still ahead, and use one sign for each side of each horizon.
+- The Chief reads its own spawn file and `AGENTS.md` at the start. It no longer opens the skill files as well, which hold the same text.
+
 ## [2.10.0] - 2026-12-23
 
 ### Added
