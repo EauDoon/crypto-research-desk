@@ -28,7 +28,7 @@ Produces: Regime packet
 ### Pass
 - Named regime class or explicit unknown.
 - Bull-cycle treated as a hypothesis with disconfirming evidence sought.
-- Scenario table totals 100%, or is marked incomplete.
+- Scenario table totals 100%, or is marked incomplete, or is left to Quant in a ticker forecast.
 - Price-sensitive series are timestamped. Aggregates have a frozen bundle or are excluded.
 
 ### Fail
@@ -165,3 +165,19 @@ Neither lane establishes that a worker actually ran, that the recorded model or 
 4. A FAIL stays a FAIL.
 
 `npm run horizon:math` turns a price and an annualised volatility into a neutral baseline for the four horizons. It is a starting distribution to argue against, and a desk that moves away from it says why. `npm run assemble:packet` joins checked lane records into one workbench packet, and refuses a lane that fails its check or uses a different cutoff. [examples/desk-run](../examples/desk-run/README.md) runs both, end to end, on invented data.
+
+## Measured cost of a ticker forecast
+
+On 24-12-2026 the desk answered the same three questions (BTC, ETH and SOL over 12 hours to 7 days, with a risk review) before and after the changes of that day. Each run used four agents on one model at medium effort, with web access and no shell in the lanes. Tokens are the total for the four agents less 279,192, which is what the four use before any work.
+
+| Desk | Question | Time | Tool calls | Working tokens |
+| --- | --- | ---: | ---: | ---: |
+| Before | BTC | 541 s | 131 | 211,482 |
+| Before | ETH | 852 s | 171 | 276,916 |
+| Before | SOL | 645 s | 166 | 247,783 |
+| Before | SOL, repeated | 1,172 s | 236 | 326,485 |
+| After | BTC | 467 s | 99 | 174,716 |
+| After | SOL | 396 s | 89 | 182,878 |
+| One wording pass earlier | ETH | 417 s | 90 | 169,530 |
+
+A judge that did not know which desk wrote which brief preferred the new one on all three questions: 52 to 41 for BTC, 54.5 to 49 for SOL and 55 to 44 for ETH, out of 70. Each score is one judge on one pair, so read it as "at least as good" and not as a measured gap. The scores say nothing about forecast accuracy. Most of the time saved comes from three things: no lane fetches an address that returns an old stored copy, no agent writes its own volatility or chart script, and the final wording needed no second Risk pass in either run.

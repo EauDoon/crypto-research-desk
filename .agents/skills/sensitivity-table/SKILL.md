@@ -13,7 +13,7 @@ Move one frozen input and show what breaks.
 
 1. Pick one frozen input (cutoff, flow, window, component). Start with the one you trust least.
 2. Move it a declared amount and recompute the affected horizon or ranking. Use a move the input has actually made, such as its own recent range.
-3. Show at least one move each way, with everything else held fixed.
+3. Show at least one move each way, with everything else held fixed. In a ticker forecast the rows that `horizon:math` prints at the realized volatility are this table. Name what flips and stop.
 4. Report what flips and what does not. If you cannot perturb, label the math brittle.
 5. Give the break point when one exists: the input value at which the conclusion changes.
 

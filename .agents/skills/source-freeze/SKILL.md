@@ -14,9 +14,10 @@ Hash, captured-at, and canonical URL for every current print.
 1. For each current price, flow, or aggregate: canonical URL, capture time, sha256, byte length.
 2. Prefer the official or primary page. Record the API URL actually fetched.
 3. Fetch the smallest response that holds the figure, with every query parameter written out: pair, interval, start, and end.
-4. Hash the saved bytes. Do not hash a rendered page, a copy of the text, or a number you retyped.
-5. If your host has no shell, return the URL and capture time and leave the hash UNKNOWN. The operator can then build the receipt from a saved file.
-6. If the response cannot be frozen, mark the series unknown and do not govern with it.
+4. Read the time inside the response and compare it with the clock. A fetch tool can hand back a stored copy that is days or months old without an error. A fixed address such as a plain ticker page is the usual victim, and an address that carries the current start and end time is the cure. A reading with an old or a missing time is not a current print.
+5. Hash the saved bytes. Do not hash a rendered page, a copy of the text, or a number you retyped.
+6. If your host has no shell, return the URL and capture time and leave the hash UNKNOWN. The operator can then build the receipt from a saved file.
+7. If the response cannot be frozen, mark the series unknown and do not govern with it.
 
 ## Record
 

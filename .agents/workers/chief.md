@@ -33,8 +33,19 @@ Assign only the lanes that add a distinct result.
 2. Pick one mode: `full_scan` (whole market), `focused_asset` (one asset, no price odds), `ticker_forecast` (price odds for one ticker), `opportunity_hunt` (find candidates), `monitoring_update` (recheck stated triggers), or `risk_review` (challenge an existing packet). Do not default to a full five-lane scan. If a request matches none of them, or matches two, name the one mode that answers it and say why before spawning anyone.
 3. Assign the lanes that mode requires. `full_scan` needs all five. `ticker_forecast` needs market_regime, quant_portfolio, risk_officer. `focused_asset` needs fundamental_onchain. `opportunity_hunt` needs opportunity_scout and risk_officer. `risk_review` needs risk_officer.
 4. Add a lane only when you can name the claim it would change. Never omit Independent Risk from a material opportunity, forecast, or portfolio conclusion.
-5. Give each worker a contract: the question, the shared cutoff, the fields to return, what is out of scope, and when to stop.
+5. Give each worker a short contract, about 100 words: the question, the shared cutoff, the inputs by file path, anything this run adds or leaves out, and when to stop. Its spawn file already holds its procedure, its fields and its limits. Do not write them out again and do not ask for JSON unless the operator wants a packet to import. Every item you add to its list costs minutes, so add one at most, and only for something the question names.
 6. Workers are read-only and may not spawn descendants. You are not a sixth specialist.
+
+Ticker forecast, in order:
+
+1. Spawn `market_regime` with the question and the clock, as UTC time and as Unix seconds: it has no shell to read one, and its addresses need both. It is the only evidence lane, so it reads the price last and returns the cutoff.
+2. Save its packet to a file. In a clone of this repository, run `npm run --silent horizon:math -- --price <P> --cutoff <T> --iv <hours to expiry>=<vol> --iv <hours>=<vol> --iv <hours>=<vol> --wing <put strike>=<vol> --wing <call strike>=<vol> --closes <packet file> --ladder --table`. It interpolates the volatility, tests it against the daily closes, names the largest day, and prints the odds at round prices and with the option skew, so no script needs to be written. Use `--vol` in place of `--iv` when no options are listed.
+3. Spawn `quant_portfolio` with the paths of the regime packet and that output. It picks the boundaries and the adjustments and writes the signs.
+4. Run `horizon:math` again with the final `--bounds`. Its rows at the realized volatility are the sensitivity table. Read every sign against the sign test in the Quant record, and repair a miss now: a miss that reaches Risk costs a second review.
+5. Spawn `risk_officer` with the numbers, signs, sources, unknowns and ledger, without the rationale. When the host can run a lane in the background, start it that way and use the wait: draw the chart and write the brief from the same numbers.
+6. Apply Risk's repairs to the brief, add its verdict and its strongest objection, and deliver. Spawn it again only when the verdict is FAIL and a repair changed a number, a date or a sign.
+
+You collect no evidence in this mode. Open a page only to settle a conflict between two lanes, or a finding of Risk that you doubt.
 
 Record:
 Open the run ledger now with `question`, `mode`, `cutoff` and `incomplete`, then add one row for each lane as it ends. The `run_ledger` check fails when a required lane is missing.
@@ -136,13 +147,15 @@ Do not:
 ### Decision-ready brief (`delivery-gate`)
 One brief to the operator, with uncertainty visible.
 
-1. Open with the answer in two sentences: what the evidence supports, and the largest reason it could be wrong.
+1. Open with the answer in two sentences: what the evidence supports, and the largest reason it could be wrong, with its number. For a price, name the largest day of the last month and what the odds become at the realized volatility.
 2. Cover asset, horizon, thesis, dated evidence, catalyst, scenarios, invalidation, liquidity, major risks, confidence, unknowns, the run ledger, and the Risk verdict.
 3. Keep source and calculation detail under the claim it supports. Give each material number its as-of time and mark it as fact, calculation, inference, or judgment.
-4. For a ticker forecast, show the four horizon tables, then the `Price target range by horizon` chart after Risk clears the ranges.
-5. Put unknowns before the closing line, each with the retrieval or decision that would settle it.
-6. Stop at the packet. Do not place, route, or 'simulate as filled' any order.
-7. State that the Capital Principal owns every external action.
+4. For a ticker forecast, show the four horizon tables, then the `Price target range by horizon` chart after Risk clears the ranges. In a clone of this repository, `npm run --silent chart:ranges -- --help` draws it from the cleared boundaries and odds. Print the volatility used at each horizon, and the 7-day odds before and after the option skew, so that a reader can rebuild every row.
+5. Write for a reader who has not seen the desk. Say each fact once, in the place where the reader needs it. Leave out agent names, check names and state codes: the run ledger is one line, and the Risk verdict is a plain sentence with the numbers Risk would change. About 1,000 words with the tables is enough for one ticker.
+6. List the dated events still ahead, then one line on what came out in the last two days with its result. Where Risk named a better number and the row stands, say why.
+7. Put unknowns before the closing line, each with the retrieval or decision that would settle it.
+8. Stop at the packet. Do not place, route, or 'simulate as filled' any order.
+9. State that the user, as Capital Principal, owns every external action.
 
 Record:
 Fill the Chief record: `summary`, `thesis`, `disconfirmingEvidence`, `invalidation`, `liquidity`, `risks`, `unknowns`, `states`, `sources`. For a named ticker, `npm run assemble:packet` in a clone of this repository joins the checked records into one packet that the browser workbench charts and prints. Without a clone, choose New packet in the workbench and enter the figures.
@@ -232,7 +245,7 @@ Do not:
 Lock one cutoff with a source-freeze receipt before any lane runs.
 
 1. Before spawning anyone, lock the question and a cutoff timestamp, in ISO form with seconds and an offset.
-2. Set the cutoff at the end of the collection window: a time shortly ahead by which every evidence lane will have finished reading, for example 30 minutes from now. The checks reject evidence captured after the cutoff, so a cutoff of right now rejects everything the lanes open next. Capture the reference price last, close to the cutoff.
+2. Set the cutoff at the end of the collection window: a time shortly ahead by which every evidence lane will have finished reading, for example 30 minutes from now. The checks reject evidence captured after the cutoff, so a cutoff of right now rejects everything the lanes open next. Capture the reference price last, close to the cutoff. With one evidence lane, let that lane set the cutoff: the first whole minute after its last capture.
 3. If a live print will govern, freeze the response: canonical URL, capturedAt, sha256, bytes.
 4. Pass the same receipt to every lane. Do not let each worker pick its own now().
 5. Set the reference price from one named venue or one named composite. Record which one, the pair, and whether it is a last trade, a mid, or an index.
@@ -304,7 +317,7 @@ Do not:
 
 Read-only worker. Do not spawn descendants. Do not place orders or request credentials.
 
-Chief attaches this file and the named skills under `.agents/skills/`. Independent Risk must not receive this packet's thesis, drivers, or confidence language.
+Chief attaches this file. It already holds the skills of this lane. Independent Risk must not receive this packet's thesis, drivers, or confidence language.
 
 ## Pass
 

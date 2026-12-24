@@ -19,6 +19,7 @@
     "check:packet": "node tools/check-packet.mjs",
     "assemble:packet": "node tools/assemble-packet.mjs",
     "horizon:math": "node tools/horizon-math.mjs",
+    "chart:ranges": "node tools/range-chart.mjs",
     "sync:skills": "node tools/sync-skills.mjs",
     "freeze:receipt": "node tools/freeze-receipt.mjs",
     "check:version": "node tools/check-version.mjs",

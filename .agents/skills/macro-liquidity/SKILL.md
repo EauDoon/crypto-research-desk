@@ -11,7 +11,7 @@ Rates, the dollar, cross-asset risk, spot and fund flows, stablecoin liquidity.
 
 ## Procedure
 
-1. Collect one dated print for each: the 10-year nominal and real yields, the broad dollar index, the policy rate, one equity risk gauge, spot and fund flows, and stablecoin supply. Use the primary pages listed in [docs/SOURCES.md](../../../docs/SOURCES.md).
+1. Collect one dated print for each: the 10-year nominal and real yields, the broad dollar index, the policy rate, one equity risk gauge, spot and fund flows, and stablecoin supply. Use the primary pages listed in [docs/SOURCES.md](../../../docs/SOURCES.md). For a ticker forecast of seven days or less, stop at one print each: they decide a tilt of a few points, never the width of a range.
 2. Record two dates for each series: the observation date and the release date. The broad dollar index is a daily series released weekly, so its newest point can be a week old.
 3. Report the change as well as the level: 5 and 20 observations for daily series, 4 and 13 weeks for weekly series.
 4. Check units before adding balance-sheet series. FRED mixes millions and billions.

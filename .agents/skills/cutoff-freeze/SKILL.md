@@ -12,7 +12,7 @@ Lock one cutoff with a source-freeze receipt before any lane runs.
 ## Procedure
 
 1. Before spawning anyone, lock the question and a cutoff timestamp, in ISO form with seconds and an offset.
-2. Set the cutoff at the end of the collection window: a time shortly ahead by which every evidence lane will have finished reading, for example 30 minutes from now. The checks reject evidence captured after the cutoff, so a cutoff of right now rejects everything the lanes open next. Capture the reference price last, close to the cutoff.
+2. Set the cutoff at the end of the collection window: a time shortly ahead by which every evidence lane will have finished reading, for example 30 minutes from now. The checks reject evidence captured after the cutoff, so a cutoff of right now rejects everything the lanes open next. Capture the reference price last, close to the cutoff. With one evidence lane, let that lane set the cutoff: the first whole minute after its last capture.
 3. If a live print will govern, freeze the response: canonical URL, capturedAt, sha256, bytes.
 4. Pass the same receipt to every lane. Do not let each worker pick its own now().
 5. Set the reference price from one named venue or one named composite. Record which one, the pair, and whether it is a last trade, a mid, or an index.
