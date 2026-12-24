@@ -191,6 +191,6 @@ export { forbiddenKeys, own, record, present, aliasKey, finitePrice, wellFormed,
 export function refuseUtf16(bytes) {
   const [first, second] = new Uint8Array(bytes);
   if ((first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff)) {
-    throw new Error('The file is not valid UTF-8. It is UTF-16, which Windows PowerShell 5.1 writes for output saved with >. Make the file again in Command Prompt or PowerShell 7.4 or later, or save it as UTF-8.');
+    throw new Error('The file is not valid UTF-8. It is UTF-16, which Windows PowerShell 5.1 writes for output saved with >. Run the command that made the file again in Command Prompt.');
   }
 }

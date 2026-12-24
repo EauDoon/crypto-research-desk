@@ -32,7 +32,7 @@ node tools/forecast-register.mjs work/study.sqlite backup > work/handoff.json
 node tools/forecast-register.mjs work/recovered.sqlite restore work/handoff.json
 ```
 
-On Windows, run the commands with `>` in Command Prompt or PowerShell 7.4 or later. Windows PowerShell 5.1 saves UTF-16, which the register refuses.
+On Windows, run the commands with `>` in Command Prompt. Windows PowerShell 5.1 saves UTF-16, which the register refuses.
 
 ## Start with an existing packet
 
