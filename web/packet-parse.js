@@ -184,3 +184,13 @@ function parseBoundedJson(text, byteLimit, nodeLimit, depthLimit, arrayLimit) {
 }
 
 export { forbiddenKeys, own, record, present, aliasKey, finitePrice, wellFormed, portableJson, decimalKey };
+
+// Windows PowerShell 5.1 saves output redirected with > as UTF-16, and can
+// change letters outside ASCII while it does. Name the cause and the remedy
+// instead of decoding a file that may already be damaged.
+export function refuseUtf16(bytes) {
+  const [first, second] = new Uint8Array(bytes);
+  if ((first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff)) {
+    throw new Error('The file is not valid UTF-8. It is UTF-16, which Windows PowerShell 5.1 writes for output saved with >. Make the file again in Command Prompt or PowerShell 7.4 or later, or save it as UTF-8.');
+  }
+}

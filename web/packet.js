@@ -2,7 +2,7 @@ export {
   MAX_PACKET_BYTES, MAX_JSON_INPUT_BYTES, HORIZONS, SCENARIOS, REVIEW_ASSERTIONS,
 } from './packet-constants.js';
 export {
-  forbiddenKeys, own, record, present, aliasKey, finitePrice, wellFormed, portableJson, decimalKey, parsePacket,
+  forbiddenKeys, own, record, present, aliasKey, finitePrice, wellFormed, portableJson, decimalKey, parsePacket, refuseUtf16,
 } from './packet-parse.js';
 export {
   timestamp, safeSourceUrl, validatePacket,

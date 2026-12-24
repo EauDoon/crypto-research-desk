@@ -32,6 +32,8 @@ node tools/forecast-register.mjs work/study.sqlite backup > work/handoff.json
 node tools/forecast-register.mjs work/recovered.sqlite restore work/handoff.json
 ```
 
+On Windows, run the commands with `>` in Command Prompt or PowerShell 7.4 or later. Windows PowerShell 5.1 saves UTF-16, which the register refuses.
+
 ## Start with an existing packet
 
 Export the packet and its matching check receipt from the packet editor. The browser also accepts the editor's packet bundle. Register early enough for each desired horizon. The register dates an event from the local clock when it starts validating the write. An event appears in the workspace only after the storage transaction commits. Importing a historical packet retains its original definition and receipt while marking horizons already ended at registration as late. The original `score-outcomes.mjs` workflow keeps its receipt-only rules for existing worksheets.
