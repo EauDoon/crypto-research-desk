@@ -35,6 +35,17 @@ To check one record without the full suite, use `npm run check:specialist -- <la
 
 On Windows, run the two Python commands as `py -B tools/verify_release.py` and `py -B -m unittest discover -s tests -v`. `npm run test:browser` rebuilds `dist/` first, then runs the Chromium and Firefox browser and accessibility suite that CI runs; the browser install is needed once per Playwright version.
 
+### How much to test
+
+This applies to coding agents too. It is here and not in `AGENTS.md`, because that file is part of the frozen research core.
+
+- While you work, run only the tests for what you changed, for example `node --test tests/packet.test.mjs` or `python3 -B -m unittest discover -s tests -p test_release.py`.
+- When the change is finished, run the full set above once. CI runs it again on the pull request.
+- If a check fails, fix the cause and run only the failed check again.
+- Do not run a passing check again when no file has changed since. Do not benchmark, or compare the old and new versions, unless the task asks for it.
+- Check as much as you need to when a bug is hard to reproduce or a change is risky. Here that means output contracts, the forecast register, and the risk gate.
+- Never skip, weaken or delete a test to get a pass.
+
 Before opening a pull request:
 
 1. Keep every specialist read-only.
