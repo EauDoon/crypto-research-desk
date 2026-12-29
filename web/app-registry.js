@@ -1,6 +1,6 @@
 import { $, element } from './app-utils.js';
 import { sampleLedger } from './forecast-sample.js';
-import { parseCoverageReport, parseLedger, parsePacket } from './packet-parse.js';
+import { parseCoverageReport, parseLedger, parsePacket, refuseUtf16 } from './packet-parse.js';
 import { emptyLedger, appendEvent, reopenReviewedClosure, verifyLedger, report, compareHandoff, prepareHandoffAdvance } from './forecast-ledger.js';
 import { coverageAudit, verifyCoverage } from './forecast-coverage.js';
 import { studyScorecard, trialScorecard } from './forecast-studies.js';
@@ -91,7 +91,9 @@ function persist(next, expectedHead = ledger.head, overwrite = false) {
 
 async function textFile(file, limit) {
   if (!file || !file.size || file.size > limit) throw new Error('Choose a nonempty file within the indicated size limit.');
-  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
+  const bytes = await file.arrayBuffer();
+  refuseUtf16(bytes);
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
 }
 
 function download(value, filename) {

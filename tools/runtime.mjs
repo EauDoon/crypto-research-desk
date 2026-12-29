@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { constants, readFileSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parsePacket } from '../web/packet-parse.js';
+import { parsePacket, refuseUtf16 } from '../web/packet-parse.js';
 
 const NODE_MAJOR = 24;
 
@@ -45,6 +45,7 @@ export async function readJsonFile(path, limit) {
 
 export async function readTextFile(path, limit) {
   const bytes = await readBoundedFile(path, limit);
+  try { refuseUtf16(bytes.subarray(0, 2)); } catch (error) { throw new InputError(error.message); }
   try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { throw new InputError('The file is not valid UTF-8.'); }
 }
 

@@ -1,6 +1,6 @@
 import {
   MAX_PACKET_BYTES, MAX_JSON_INPUT_BYTES, HORIZONS, SCENARIOS, REVIEW_ASSERTIONS,
-  parsePacket, validatePacket, blankPacket, timestamp, formatPrice,
+  parsePacket, refuseUtf16, validatePacket, blankPacket, timestamp, formatPrice,
   exportMarkdown, repairQueue, evidenceAudit, sourceMatches, filterEvidence, horizonOverview,
   exportScenarioCsv, comparePackets, riskHandoff, restoreResearchDraft, referenceSensitivity,
   validationReceipt, sourceOriginAudit, exportEvidenceCsv, verifyReceipt, exportResearchBundle,
@@ -257,8 +257,10 @@ export async function importFile(file) {
   if (!file) return;
   try {
     if (file.size > MAX_JSON_INPUT_BYTES) throw new Error('The JSON file must be no larger than 320 KiB.');
+    const bytes = await file.arrayBuffer();
+    refuseUtf16(bytes);
     let imported;
-    try { imported = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); }
+    try { imported = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
     catch { throw new Error('The packet must be valid UTF-8 JSON without replacement-decoded bytes.'); }
     const parsed = parsePacket(imported);
     const candidate = parsed?.format === 'crypto-research-bundle.v1' ? await readResearchBundle(imported) : parsed;

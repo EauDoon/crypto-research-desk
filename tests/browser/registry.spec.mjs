@@ -108,6 +108,9 @@ test('register a workbench bundle, retain and challenge observations, replay a r
     await restored.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('damaged.json', JSON.stringify(corrupted)));
     await restored.getByRole('button', { name: 'Restore backup' }).click();
     await expect(restored.getByRole('alert')).toContainText(/checksum/i);
+    await restored.getByLabel(/Register backup JSON/).setInputFiles({ ...jsonFile('powershell.json', ''), buffer: Buffer.from('\uFEFF' + backup, 'utf16le') });
+    await restored.getByRole('button', { name: 'Restore backup' }).click();
+    await expect(restored.getByRole('alert')).toContainText('Windows PowerShell 5.1');
     await expect(restored.locator('#queue')).toContainText('No forecasts');
     await restored.getByLabel(/Register backup JSON/).setInputFiles(jsonFile('backup.json', backup));
     await restored.getByRole('button', { name: 'Restore backup' }).click();

@@ -63,6 +63,8 @@ test('bundles import through the normal picker and reject tampering without repl
   const forged = JSON.parse(text); forged.packet.thesis = 'Unbound change';
   await page.locator('#packet-file').setInputFiles({ name: 'forged.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(forged)) });
   await expect(page.locator('#app-error')).toContainText('do not match');
+  await page.locator('#packet-file').setInputFiles({ name: 'powershell.json', mimeType: 'application/json', buffer: Buffer.from('\uFEFF' + text, 'utf16le') });
+  await expect(page.locator('#app-error')).toContainText('Windows PowerShell 5.1');
   expect(JSON.parse(await exported(page, '#export-json'))).toEqual(JSON.parse(text).packet);
 });
 

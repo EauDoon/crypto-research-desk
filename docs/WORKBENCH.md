@@ -112,7 +112,7 @@ npm run --silent check:packet -- <packet.json> > <receipt.json>
 npm run check:packet -- <packet-or-bundle.json> --receipt <receipt.json> --require-chart
 ```
 
-The command reads at most 320 KiB of strict UTF-8 JSON and applies the same parser, schema-version-1 validator and receipt rules as **Import JSON** and **Export check receipt**. It makes no network request and stores nothing.
+The command reads at most 320 KiB of strict UTF-8 JSON and applies the same parser, schema-version-1 validator and receipt rules as **Import JSON** and **Export check receipt**. It makes no network request and stores nothing. On Windows, save output with `>` in Command Prompt: Windows PowerShell 5.1 writes UTF-16, which the tools and the workbench refuse.
 
 - A structurally valid packet prints the `crypto-research-check-receipt.v1` receipt for the current time, in exactly the format of the browser download, and exits 0. To save it for a later `--receipt` check, use `npm run --silent` as above: npm 11, which ships with Node 24, prints its run banner to standard output, and a banner in the saved file makes the receipt unreadable. An incomplete packet is still structurally valid; its receipt records `complete: false` and the gaps.
 - A structurally invalid packet prints `structurallyValid: false` with the validator's errors, gaps, warnings and counts, and exits 1.

@@ -120,6 +120,8 @@ test('baseline portability survives reload without replacing the open packet and
   await expect(page.locator('#thesis')).toHaveText(examplePacket().thesis);
   await page.locator('#baseline-file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{') });
   await expect(page.locator('#app-error')).toContainText('prior baseline and open packet remain unchanged');
+  await page.locator('#baseline-file').setInputFiles({ name: 'powershell.json', mimeType: 'application/json', buffer: Buffer.from('\uFEFF' + JSON.stringify(previous), 'utf16le') });
+  await expect(page.locator('#app-error')).toContainText('Windows PowerShell 5.1');
   expect(JSON.parse(await exported(page, '#export-baseline')).thesis).toBe('Portable baseline thesis');
   previous.asset.symbol = 'OTHER';
   await page.locator('#baseline-file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(previous)) });
